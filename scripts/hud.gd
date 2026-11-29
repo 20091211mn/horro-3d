@@ -12,6 +12,7 @@ var objective: Label
 var prompt: Label
 var message: Label
 var dot: ColorRect
+var fps: Label
 var battery_bar: ProgressBar
 var stamina_bar: ProgressBar
 var battery_box: Control
@@ -34,6 +35,9 @@ func setup(game_ref: Node) -> void:
 	prompt = _label(in_game, 22, GOLD, Control.PRESET_CENTER, Vector4(-450, 55, 450, 95))
 	message = _label(in_game, 24, INK, Control.PRESET_CENTER_BOTTOM, Vector4(-500, -190, 500, -110))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fps = _label(root, 16, Color(0.55, 0.95, 0.55), Control.PRESET_TOP_LEFT, Vector4(30, 78, 260, 104))
+	fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	fps.text_direction = Control.TEXT_DIRECTION_LTR
 	dot = ColorRect.new()
 	dot.color = Color(1, 1, 1, 0.5)
 	in_game.add_child(dot)
@@ -102,6 +106,9 @@ func say(text: String, seconds := 4.0) -> void:
 
 func _process(delta: float) -> void:
 	_msg_t -= delta
+	fps.visible = game.show_fps
+	if fps.visible:
+		fps.text = "%d FPS" % Engine.get_frames_per_second()
 	message.modulate.a = clampf(_msg_t, 0.0, 1.0)
 	var p: Player = game.player
 	if p == null:
@@ -125,7 +132,7 @@ func _process(delta: float) -> void:
 func _button(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(330, 52)
+	b.custom_minimum_size = Vector2(330, 48)
 	b.add_theme_font_size_override("font_size", 22)
 	b.add_theme_color_override("font_color", INK)
 	for st in ["normal", "hover", "pressed", "focus"]:
@@ -158,14 +165,14 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	var center := CenterContainer.new()
 	_full(center, screen)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 	var t := Label.new()
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", bold)
-	t.add_theme_font_size_override("font_size", 62)
+	t.add_theme_font_size_override("font_size", 56)
 	t.add_theme_color_override("font_color", title_color)
 	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	t.add_theme_constant_override("outline_size", 12)

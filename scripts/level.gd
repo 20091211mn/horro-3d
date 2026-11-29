@@ -20,6 +20,9 @@ var panel_slots: Array[StandardMaterial3D] = []
 var panel_fuses: Array[Node3D] = []
 var exit_sign_mat: StandardMaterial3D
 var powered := false
+var rubble: MultiMeshInstance3D
+var _cheap := false
+var _cull_t := 0.0
 var _time := 0.0
 
 const PATROL := [Vector3(0, 0, -3), Vector3(0, 0, -10), Vector3(0, 0, -16.5), Vector3(-9.5, 0, -16.5),
@@ -493,8 +496,31 @@ func set_powered() -> void:
 		if d.mode == "dying":
 			d.mode = "flicker"
 
+## Performance mode: only lamps close to the player are lit, and there is less rubble.
+func set_cheap(cheap: bool) -> void:
+	_cheap = cheap
+	_cull_t = 0.0
+	rubble.multimesh.visible_instance_count = int(rubble.multimesh.instance_count * 0.3) if cheap else -1
+	if not cheap:
+		for node in find_children("*", "Light3D", true, false):
+			(node as Light3D).visible = true
+
+func _cull_lights() -> void:
+	var from: Vector3 = game.player.global_position
+	for node in find_children("*", "Light3D", true, false):
+		var light := node as Light3D
+		var flat := light.global_position - from
+		flat.y = 0
+		var reach := 2.5 if light.is_in_group("glint") else (13.0 if light is SpotLight3D else 8.5)
+		light.visible = flat.length() < reach
+
 func _process(delta: float) -> void:
 	_time += delta
+	if _cheap:
+		_cull_t -= delta
+		if _cull_t <= 0.0:
+			_cull_t = 0.25
+			_cull_lights()
 	for d in lights:
 		var k := 1.0
 		var s: float = d.seed
@@ -614,6 +640,7 @@ func _pickup(kind: String, pos: Vector3, text: String) -> void:
 	glint.light_energy = 0.09
 	glint.omni_range = 0.7
 	glint.position = pos + Vector3(0, 0.22, 0)
+	glint.add_to_group("glint")
 	add_child(glint)
 	var holder: Array = []
 	var it := Interactable.make(self, Vector3(0.34, 0.24, 0.34), pos,
@@ -706,12 +733,12 @@ func _decals_and_debris() -> void:
 		for i in int(area * 0.22):
 			var b := Basis.from_euler(Vector3(rng.randf_range(-0.04, 0.04), rng.randf() * TAU, rng.randf_range(-0.04, 0.04)))
 			paper_t.append(Transform3D(b, Vector3(rng.randf_range(z.position.x + 0.2, z.end.x - 0.2), 0.012 + rng.randf() * 0.004, rng.randf_range(z.position.y + 0.2, z.end.y - 0.2))))
-	_multi(chunk, Mats.pbr("concrete", 2.5, 0.0, Color(0.9, 0.85, 0.75)), rubble_t)
+	rubble = _multi(chunk, Mats.pbr("concrete", 2.5, 0.0, Color(0.9, 0.85, 0.75)), rubble_t)
 	var sheet := PlaneMesh.new()
 	sheet.size = Vector2(0.21, 0.29)
 	_multi(sheet, Mats.local("fabric", 0.6, 0.0, Color(0.8, 0.76, 0.62)), paper_t)
 
-func _multi(mesh: Mesh, mat: Material, xforms: Array[Transform3D]) -> void:
+func _multi(mesh: Mesh, mat: Material, xforms: Array[Transform3D]) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -722,6 +749,7 @@ func _multi(mesh: Mesh, mat: Material, xforms: Array[Transform3D]) -> void:
 	mi.multimesh = mm
 	mi.material_override = mat
 	add_child(mi)
+	return mi
 
 # ------------------------------------------------------------------ navigation
 

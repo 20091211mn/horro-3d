@@ -2,7 +2,9 @@ extends Node
 ## Game flow: menu, objectives, win / lose, graphics settings.
 
 const SETTINGS := "user://settings.cfg"
-const QUALITY_NAMES := ["منخفضة", "متوسطة", "عالية"]
+## 0 is tuned for Snapdragon 680 class phones (Adreno 610).
+enum { PERF, LOW, MEDIUM, HIGH }
+const QUALITY_NAMES := ["أداء (سناب 680)", "منخفضة", "متوسطة", "عالية"]
 
 var state := "menu"          # menu, play, pause, note, caught, over, won
 var level: Level
@@ -15,7 +17,10 @@ var post: ShaderMaterial
 var carried := 0
 var installed := 0
 var found := 0
-var quality := 2
+var quality := HIGH
+var show_fps := false
+var _post_full: Shader
+var _post_lite: Shader
 var sens := 1.0
 var brightness := 1          # 0 dark, 1 normal, 2 bright (useful on phone screens)
 const EXPOSURE := [1.0, 1.35, 1.9]
@@ -37,13 +42,14 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	test_mode = not args.is_empty()
 	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
-	quality = 0 if OS.has_feature("mobile") else 2
+	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
+	show_fps = quality == PERF
 	_load_settings()
 	if not test_mode:
 		var previous := FileAccess.get_file_as_string(BOOT_MARK)
 		if previous != "" and previous != "ok":
 			crashed_at = previous
-			quality = 0
+			quality = PERF
 	var loading := _loading_screen()
 	_mark("loading")
 	# let the loading text reach the screen before the heavy work starts
@@ -89,6 +95,17 @@ func _ready() -> void:
 			var node: Node = script.new()
 			node.set("game", self)
 			add_child(node)
+
+## Picks a starting preset from the graphics chip. The player can change it in the menu.
+static func default_quality(gpu: String, mobile: bool) -> int:
+	if not mobile:
+		return HIGH
+	var name := gpu.to_lower()
+	if "adreno" in name:
+		var digits := RegEx.create_from_string("\\d{3}").search(name)
+		# Adreno 610 (Snapdragon 662 / 665 / 680 / 685) and the weaker 5xx / 50x chips
+		return PERF if digits and digits.get_string().to_int() <= 612 else LOW
+	return LOW
 
 func _mark(stage: String) -> void:
 	if test_mode:
@@ -161,27 +178,40 @@ func _environment() -> void:
 	we.environment = env
 	add_child(we)
 
-## 2 = every Forward+ effect, 1 = balanced, 0 = weak devices.
+## HIGH = every Forward+ effect ... PERF = smooth on weak phones.
 func apply_quality() -> void:
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
-	env.ssao_enabled = forward and quality >= 1
-	env.ssil_enabled = forward and quality >= 2
-	env.ssr_enabled = forward and quality >= 2
-	env.volumetric_fog_enabled = forward and quality >= 1
+	var perf := quality == PERF
+	var mobile := OS.has_feature("mobile")
+	env.ssao_enabled = forward and quality >= MEDIUM
+	env.ssil_enabled = forward and quality >= HIGH
+	env.ssr_enabled = forward and quality >= HIGH
+	env.volumetric_fog_enabled = forward and quality >= MEDIUM
 	env.fog_enabled = not env.volumetric_fog_enabled
+	env.glow_enabled = not perf
+	env.adjustment_enabled = not perf
 	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_2X if quality >= 2 else Viewport.MSAA_DISABLED
-	vp.scaling_3d_scale = [0.75 if OS.has_feature("mobile") else 0.67, 0.85 if OS.has_feature("mobile") else 1.0, 1.0][quality]
-	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,
+	vp.msaa_3d = Viewport.MSAA_2X if quality >= HIGH else Viewport.MSAA_DISABLED
+	vp.scaling_3d_scale = [0.6, 0.75 if mobile else 0.67, 0.85 if mobile else 1.0, 1.0][quality]
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
-	vp.positional_shadow_atlas_size = [2048, 2048, 4096][quality]
+	vp.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][quality]
+	# a steady 30 fps feels better than an unsteady higher rate, and keeps the phone cool
+	Engine.max_fps = 30 if perf and mobile else 0
+	if post:
+		post.shader = _post_lite if perf else _post_full
+	player.torch.shadow_enabled = not perf
+	player.cam.far = 34.0 if perf else 60.0
+	if monster:
+		monster.model.set_low_detail(perf)
+	level.set_cheap(perf)
 	# lamp shadows are the most expensive part on phones
 	for node in level.find_children("*", "Light3D", true, false):
 		var light := node as Light3D
 		if not light.has_meta("shadow"):
 			light.set_meta("shadow", light.shadow_enabled)
-		light.shadow_enabled = light.get_meta("shadow") and quality >= 1
-		if OS.has_feature("mobile") and light.distance_fade_enabled:
+		light.shadow_enabled = light.get_meta("shadow") and quality >= MEDIUM
+		if mobile and light.distance_fade_enabled:
 			light.distance_fade_begin = 13.0
 			light.distance_fade_shadow = 8.0
 
@@ -192,7 +222,9 @@ func _post_layer() -> void:
 	var rect := ColorRect.new()
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	post = ShaderMaterial.new()
-	post.shader = load("res://shaders/post.gdshader")
+	_post_full = load("res://shaders/post.gdshader")
+	_post_lite = load("res://shaders/post_lite.gdshader")
+	post.shader = _post_full
 	rect.material = post
 	layer.add_child(rect)
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -200,13 +232,15 @@ func _post_layer() -> void:
 func _load_settings() -> void:
 	var c := ConfigFile.new()
 	if c.load(SETTINGS) == OK:
-		quality = clampi(c.get_value("game", "quality", quality), 0, 2)
+		quality = clampi(c.get_value("game", "preset", quality), PERF, HIGH)
+		show_fps = c.get_value("game", "fps", show_fps)
 		sens = c.get_value("game", "sensitivity", sens)
 		brightness = clampi(c.get_value("game", "brightness", brightness), 0, 2)
 
 func _save_settings() -> void:
 	var c := ConfigFile.new()
-	c.set_value("game", "quality", quality)
+	c.set_value("game", "preset", quality)
+	c.set_value("game", "fps", show_fps)
 	c.set_value("game", "sensitivity", sens)
 	c.set_value("game", "brightness", brightness)
 	c.save(SETTINGS)
@@ -219,8 +253,12 @@ func _settings_buttons(refresh: Callable) -> Array:
 			_save_settings()
 			refresh.call()],
 		["جودة الرسوم: " + QUALITY_NAMES[quality], func() -> void:
-			quality = (quality + 1) % 3
+			quality = (quality + 1) % QUALITY_NAMES.size()
 			apply_quality()
+			_save_settings()
+			refresh.call()],
+		["عداد الإطارات: " + ("ظاهر" if show_fps else "مخفي"), func() -> void:
+			show_fps = not show_fps
 			_save_settings()
 			refresh.call()],
 		["حساسية النظر: " + sens_name, func() -> void:

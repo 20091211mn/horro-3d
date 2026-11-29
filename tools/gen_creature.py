@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sculpts the creature as a signed distance field, meshes it (marching cubes) and skins it.
 Output: assets/models/creature.json (bones) + creature.bin (mesh)."""
-import json, os
+import json, os, sys
 import numpy as np
 from skimage.measure import marching_cubes
 
@@ -94,7 +94,8 @@ for s, k in ((1, "l"), (-1, "r")):
         a = an + (0.008 * s + (t - 1.5) * 0.019, -0.052, 0.12)
         cap(f"foot_{k}", a, a + ((t - 1.5) * 0.012, -0.022, 0.09 - abs(t - 1.5) * 0.012), 0.014, 0.006, 0.008)
 
-VOX = 0.0072
+LOW = "--low" in sys.argv          # lighter mesh for weak phone GPUs
+VOX = 0.0098 if LOW else 0.0072
 lo = np.array([-0.55, -0.01, -0.28]); hi = np.array([0.55, 2.21, 0.34])
 shape = np.ceil((hi - lo) / VOX).astype(int) + 1
 axes = [lo[i] + np.arange(shape[i]) * VOX for i in range(3)]
@@ -204,7 +205,7 @@ col *= (1 - 0.55 * tips)[:, None]
 claws = np.clip((0.66 - v[:, 1]) / 0.07, 0, 1) * (np.abs(v[:, 0]) > 0.31)
 col *= (1 - 0.75 * claws)[:, None]
 
-with open(f"{OUT}/creature.bin", "wb") as fh:
+with open(f"{OUT}/creature{'_low' if LOW else ''}.bin", "wb") as fh:
     np.array([len(v), f.size], np.int32).tofile(fh)
     v.astype(np.float32).tofile(fh); n.astype(np.float32).tofile(fh)
     np.concatenate([col, np.ones((len(v), 1))], 1).astype(np.float32).tofile(fh)

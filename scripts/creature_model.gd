@@ -3,6 +3,9 @@ extends Node3D
 ## Loads the sculpted mesh, builds its skeleton and animates it procedurally.
 
 var skel: Skeleton3D
+var body: MeshInstance3D
+var _low := false
+var _meshes := {}
 var ids := {}
 var _phase := 0.0
 var _t := 0.0
@@ -34,7 +37,9 @@ func _ready() -> void:
 	skel.reset_bone_poses()
 
 	var mi := MeshInstance3D.new()
-	mi.mesh = _load_mesh()
+	mi.mesh = _load_mesh("creature")
+	_meshes[false] = mi.mesh
+	body = mi
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/creature.gdshader")
 	mat.set_shader_parameter("albedo_tex", load("res://assets/textures/skin_a.jpg"))
@@ -97,8 +102,17 @@ func _rag(parent: Node3D, mat: Material, angle: float, length: float, rng: Rando
 	st.generate_tangents()
 	Build.add(parent, st.commit(), mat)
 
-func _load_mesh() -> ArrayMesh:
-	var f := FileAccess.open("res://assets/models/creature.bin", FileAccess.READ)
+## Swaps between the detailed and the light version of the body.
+func set_low_detail(low: bool) -> void:
+	if low == _low:
+		return
+	_low = low
+	if not _meshes.has(low):
+		_meshes[low] = _load_mesh("creature_low" if low else "creature")
+	body.mesh = _meshes[low]
+
+func _load_mesh(file: String) -> ArrayMesh:
+	var f := FileAccess.open("res://assets/models/%s.bin" % file, FileAccess.READ)
 	var nv := f.get_32()
 	var ni := f.get_32()
 	var verts := _vec3s(f.get_buffer(nv * 12).to_float32_array())

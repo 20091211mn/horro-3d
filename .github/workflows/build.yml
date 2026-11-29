@@ -55,6 +55,12 @@ jobs:
           timeout 300 "$GODOT" --headless --path . -- --run=touch_test --touch | tee touch.log
           grep -q "RESULT: 0 failure" touch.log
 
+      - name: Graphics presets test
+        run: |
+          set -o pipefail
+          timeout 300 "$GODOT" --headless --path . -- --run=presets | tee presets.log
+          grep -q "RESULT: 0 failure" presets.log
+
       - name: Configure Android export
         run: |
           set -euo pipefail
