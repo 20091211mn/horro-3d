@@ -1,45 +1,64 @@
 class_name TouchControls
 extends Control
-## On-screen controls for phones: left thumb moves, right thumb looks.
+## Phone controls that stay out of the picture: the walking stick only shows under the thumb,
+## a small hand marks what can be touched, and the torch is a picture of the torch itself.
 
 var game: Node
 var stick_id := -1
 var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var look_id := -1
-var run_on := false
+var running := false
 const R := 100.0
-const RIM := Color(1.0, 0.86, 0.58)
-var _bold: Font
-var _flash := {}          # button -> time it was last pressed
+const RUN_AT := 1.55          # push the thumb this far past the ring to run
+const TORCH_WIDTH := 150.0
+var _torch_icon: Texture2D
+var _hand_icon: Texture2D
+var _hand_at := Vector2.ZERO
+var _hand_alpha := 0.0
+var _tap := {}                # finger -> where and when it touched the hand
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bold = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	_torch_icon = load("res://assets/ui/flashlight.png")
+	_hand_icon = load("res://assets/ui/hand.png")
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+## Everything that can be tapped: name -> [centre, radius].
 func _buttons() -> Dictionary:
 	var s := get_viewport_rect().size
 	var me: Player = game.player
-	var d := {"pause": [Vector2(s.x - 65, 62), 44.0, ""]}
+	var d := {"pause": [Vector2(s.x - 58, 52), 42.0]}
 	if me.downed:
 		return d
-	d["torch"] = [Vector2(s.x - 110, s.y - 325), 68.0, "ضوء"]
-	d["run"] = [Vector2(s.x - 325, s.y - 100), 68.0, "جري"]
+	if me.has_torch:
+		d["torch"] = [Vector2(s.x - 112, s.y * 0.47), 74.0]
 	if me.hidden or me.target:
-		var label := "استخدام"
-		if me.hidden:
-			label = "خروج"
-		elif me.target.has_meta("kind") and me.target.get_meta("kind") == "revive":
-			label = "إنقاذ"
-		d["use"] = [Vector2(s.x - 130, s.y - 140), 86.0, label]
+		d["use"] = [_hand_spot(), 66.0]
 	return d
+
+## Where the hand sits: on the thing itself, kept near the middle of the screen.
+func _hand_spot() -> Vector2:
+	var s := get_viewport_rect().size
+	var me: Player = game.player
+	if me.hidden or me.target == null:
+		return Vector2(s.x * 0.5, s.y * 0.72)
+	var at := me.target.global_position
+	var middle := s * 0.5
+	if me.cam.is_position_behind(at):
+		return middle
+	var p := me.cam.unproject_position(at)
+	return middle + Vector2(clampf(p.x - middle.x, -230.0, 230.0), clampf(p.y - middle.y, -150.0, 170.0))
 
 func reset() -> void:
 	stick_id = -1
 	look_id = -1
+	running = false
+	_tap = {}
 	if game and game.player:
 		game.player.touch_move = Vector2.ZERO
+		game.player.touch_run = false
 
 func _input(event: InputEvent) -> void:
 	if not visible or game.state != "play":
@@ -47,106 +66,95 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var p: Vector2 = event.position
 		if event.pressed:
-			for key in _buttons():
-				var b: Array = _buttons()[key]
-				if p.distance_to(b[0]) < b[1] * 1.15:
-					_flash[key] = Time.get_ticks_msec()
-					match key:
-						"torch": game.player.toggle_torch()
-						"use": game.player.interact()
-						"pause": game.pause()
-						"run":
-							run_on = not run_on
-							game.player.touch_run = run_on
+			var buttons := _buttons()
+			for key in ["pause", "torch"]:
+				if buttons.has(key) and p.distance_to(buttons[key][0]) < buttons[key][1]:
+					if key == "torch":
+						game.player.toggle_torch()
+					else:
+						game.pause()
 					return
-			if p.x < get_viewport_rect().size.x * 0.45 and stick_id < 0:
+			# a short tap on the hand uses it; dragging from there still looks around
+			var on_hand: bool = buttons.has("use") and p.distance_to(buttons["use"][0]) < buttons["use"][1]
+			if on_hand:
+				_tap[event.index] = [p, Time.get_ticks_msec()]
+			if not on_hand and p.x < get_viewport_rect().size.x * 0.45 and stick_id < 0:
 				stick_id = event.index
 				stick_origin = p
 				stick_pos = p
 			elif look_id < 0:
 				look_id = event.index
 		else:
+			if _tap.has(event.index):
+				var start: Array = _tap[event.index]
+				_tap.erase(event.index)
+				if p.distance_to(start[0]) < 30.0 and Time.get_ticks_msec() - int(start[1]) < 700:
+					game.player.interact()
 			if event.index == stick_id:
 				stick_id = -1
+				running = false
 				game.player.touch_move = Vector2.ZERO
+				game.player.touch_run = false
 			if event.index == look_id:
 				look_id = -1
 	elif event is InputEventScreenDrag:
 		if event.index == stick_id:
-			stick_pos = stick_origin + (event.position - stick_origin).limit_length(R)
+			var raw: Vector2 = event.position - stick_origin
+			stick_pos = stick_origin + raw.limit_length(R)
 			var v := (stick_pos - stick_origin) / R
 			game.player.touch_move = v if v.length() > 0.15 else Vector2.ZERO
+			running = raw.length() > R * RUN_AT and raw.y < -absf(raw.x) * 0.5
+			game.player.touch_run = running
 		elif event.index == look_id:
 			game.player.look_delta += event.relative * 0.0052
 
-func _process(_delta: float) -> void:
-	if visible:
-		queue_redraw()
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	if game.state == "play":
+		var shown: bool = not game.player.downed and (game.player.hidden or game.player.target != null)
+		if shown:
+			var spot := _hand_spot()
+			_hand_at = spot if _hand_alpha <= 0.0 else _hand_at.lerp(spot, minf(delta * 14.0, 1.0))
+		_hand_alpha = move_toward(_hand_alpha, 1.0 if shown else 0.0, delta * 7.0)
+	queue_redraw()
 
 func _draw() -> void:
 	if not game or game.state != "play":
 		return
-	var s := get_viewport_rect().size
-	if not game.player.downed:
-		_draw_stick(stick_origin if stick_id >= 0 else Vector2(190, s.y - 190))
 	var buttons := _buttons()
-	for key in buttons:
-		_draw_button(key, buttons[key])
+	if stick_id >= 0 and not game.player.downed:
+		_draw_stick()
+	if buttons.has("torch"):
+		_draw_torch(buttons["torch"][0])
+	if _hand_alpha > 0.0:
+		var size := Vector2(52, 52.0 * _hand_icon.get_height() / _hand_icon.get_width())
+		draw_texture_rect(_hand_icon, Rect2(_hand_at - size * 0.5, size), false, Color(1, 1, 1, _hand_alpha * 0.92))
+	var at: Vector2 = buttons["pause"][0]
+	for x in [-9.0, 4.0]:
+		draw_rect(Rect2(at + Vector2(x - 1, -14), Vector2(7, 28)), Color(0, 0, 0, 0.22))
+		draw_rect(Rect2(at + Vector2(x, -13), Vector2(5, 26)), Color(1, 1, 1, 0.38))
 
-func _draw_stick(o: Vector2) -> void:
-	var k := stick_pos if stick_id >= 0 else o
-	draw_circle(o, R, Color(0.02, 0.02, 0.03, 0.42))
-	draw_arc(o, R, 0, TAU, 64, Color(0, 0, 0, 0.7), 8.0, true)
-	draw_arc(o, R, 0, TAU, 64, Color(RIM, 0.85), 4.0, true)
-	for i in 4:      # four arrows show which way to push
-		var dir := Vector2.UP.rotated(i * PI * 0.5)
+func _draw_stick() -> void:
+	draw_circle(stick_origin, R, Color(1, 1, 1, 0.025))
+	draw_arc(stick_origin, R, 0, TAU, 72, Color(1, 1, 1, 0.11), 2.0, true)
+	draw_circle(stick_pos, 36, Color(1, 1, 1, 0.2 if running else 0.12))
+	draw_arc(stick_pos, 36, 0, TAU, 48, Color(1, 1, 1, 0.2), 1.5, true)
+	if running:
+		var top := stick_origin + Vector2(0, -R - 18)
+		for y in [0.0, -13.0]:
+			draw_polyline(PackedVector2Array([top + Vector2(-16, y + 9), top + Vector2(0, y - 3), top + Vector2(16, y + 9)]),
+				Color(1, 1, 1, 0.35), 3.0, true)
+
+func _draw_torch(at: Vector2) -> void:
+	var on: bool = game.player.torch_enabled and game.player.battery > 0.0
+	var size := Vector2(TORCH_WIDTH, TORCH_WIDTH * _torch_icon.get_height() / _torch_icon.get_width())
+	var rect := Rect2(at - size * 0.5, size)
+	if on:       # a faint beam leaving the lens
+		var lens := rect.position + size * Vector2(0.86, 0.2)
+		var dir := Vector2(0.86, -0.5).normalized()
 		var side := dir.orthogonal()
-		draw_colored_polygon(PackedVector2Array([o + dir * (R - 12), o + dir * (R - 32) + side * 15, o + dir * (R - 32) - side * 15]), Color(1, 1, 1, 0.8))
-	draw_circle(k, 42, Color(0, 0, 0, 0.55))
-	draw_circle(k, 37, Color(0.93, 0.9, 0.82, 0.85 if stick_id >= 0 else 0.62))
-
-func _draw_button(key: String, b: Array) -> void:
-	var c: Vector2 = b[0]
-	var r: float = b[1]
-	var lit: bool = (key == "run" and run_on) or (key == "torch" and game.player.torch_enabled and game.player.has_torch) \
-		or Time.get_ticks_msec() - int(_flash.get(key, -1000)) < 140
-	var fill := Color(0.07, 0.065, 0.07, 0.8)
-	if key == "use":
-		fill = Color(0.52, 0.09, 0.06, 0.92)
-	if lit:
-		fill = Color(0.98, 0.8, 0.44, 0.95)
-	var ink := Color(0.07, 0.04, 0.02) if lit else Color(1, 0.98, 0.93)
-	draw_circle(c, r + 5.0, Color(0, 0, 0, 0.5))
-	draw_circle(c, r, fill)
-	draw_arc(c, r, 0, TAU, 64, RIM, 4.5, true)
-	if key == "pause":
-		for x in [-13.0, 5.0]:
-			draw_rect(Rect2(c + Vector2(x, -17), Vector2(9, 34)), ink)
-		return
-	_draw_icon(key, c + Vector2(0, -r * 0.22), r * 0.36, ink)
-	var size := 28 if key == "use" else 24
-	if not lit:
-		draw_string_outline(_bold, c + Vector2(-r, r * 0.6), b[2], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, size, 6, Color(0, 0, 0, 0.8))
-	draw_string(_bold, c + Vector2(-r, r * 0.6), b[2], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, size, ink)
-
-func _draw_icon(key: String, c: Vector2, u: float, ink: Color) -> void:
-	var at := func(points: Array) -> PackedVector2Array:
-		var out := PackedVector2Array()
-		for p in points:
-			out.append(c + Vector2(p[0], p[1]) * u)
-		return out
-	match key:
-		"torch":      # a flashlight shining to the right
-			draw_colored_polygon(at.call([[-1.2, -0.3], [-0.2, -0.3], [0.15, -0.62], [0.35, -0.62], [0.35, 0.62], [0.15, 0.62], [-0.2, 0.3], [-1.2, 0.3]]), ink)
-			for y in [-0.55, 0.0, 0.55]:
-				draw_line(c + Vector2(0.65, y) * u, c + Vector2(1.25, y * 1.7) * u, ink, 4.0, true)
-		"run":        # a running figure
-			draw_circle(c + Vector2(0.35, -0.8) * u, u * 0.26, ink)
-			for line in [[[0.15, -0.4], [-0.15, 0.2]], [[0.1, -0.35], [-0.5, -0.4], [-0.75, 0.0]], [[0.1, -0.3], [0.45, 0.05], [0.85, -0.1]],
-					[[-0.15, 0.2], [0.4, 0.45], [0.25, 0.95]], [[-0.15, 0.2], [-0.45, 0.65], [-1.0, 0.65]]]:
-				draw_polyline(at.call(line), ink, u * 0.2, true)
-		"use":        # a finger pressing
-			draw_arc(c + Vector2(-0.1, -0.35) * u, u * 0.52, 0, TAU, 32, ink, 4.0, true)
-			draw_line(c + Vector2(-0.1, -0.35) * u, c + Vector2(-0.1, 0.45) * u, ink, u * 0.34, true)
-			draw_circle(c + Vector2(-0.1, -0.35) * u, u * 0.17, ink)
-			draw_colored_polygon(at.call([[-0.27, 0.25], [0.65, 0.4], [0.55, 0.9], [-0.15, 0.9], [-0.65, 0.4]]), ink)
+		for spread in [18.0, 32.0, 46.0]:
+			draw_polygon(PackedVector2Array([lens + side * 13, lens + dir * 78 + side * spread, lens + dir * 78 - side * spread, lens - side * 13]),
+				PackedColorArray([Color(1, 0.95, 0.75, 0.13), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0.13)]))
+	draw_texture_rect(_torch_icon, rect, false, Color(1, 1, 1, 0.72 if on else 0.4))

@@ -22,6 +22,8 @@ var fade: ColorRect
 var touch: TouchControls
 var bold: Font
 var _msg_t := 0.0
+var _obj_t := 0.0
+var _obj_text := ""
 
 func setup(game_ref: Node) -> void:
 	game = game_ref
@@ -42,7 +44,7 @@ func setup(game_ref: Node) -> void:
 	prompt.add_theme_font_override("font", bold)
 	prompt.add_theme_constant_override("outline_size", 8)
 	dot = ColorRect.new()
-	dot.color = Color(1, 1, 1, 0.5)
+	dot.color = Color(1, 1, 1, 0.3)
 	in_game.add_child(dot)
 	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	dot.offset_left = -2
@@ -56,7 +58,12 @@ func setup(game_ref: Node) -> void:
 	bl.text = "البطارية"
 	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	battery_bar = _bar(battery_box, Vector2(0, 24), GOLD)
-	stamina_bar = _bar(battery_box, Vector2(0, 40), Color(0.6, 0.72, 0.75))
+	stamina_bar = _bar(in_game, Vector2.ZERO, Color(0.8, 0.82, 0.82, 0.5))
+	stamina_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	stamina_bar.offset_left = -90
+	stamina_bar.offset_right = 90
+	stamina_bar.offset_top = -26
+	stamina_bar.offset_bottom = -23
 	touch = TouchControls.new()
 	touch.game = game
 	root.add_child(touch)
@@ -113,52 +120,59 @@ func _process(delta: float) -> void:
 	if fps.visible:
 		fps.text = "%d FPS" % Engine.get_frames_per_second()
 	message.modulate.a = clampf(_msg_t, 0.0, 1.0)
+	if objective.text != _obj_text:
+		_obj_text = objective.text
+		_obj_t = 7.0
+	if game.state == "play":
+		_obj_t -= delta
+	objective.modulate.a = clampf(_obj_t, 0.0, 1.0) * 0.85
 	var p: Player = game.player
 	if p == null:
 		return
-	battery_box.visible = p.has_torch
+	battery_box.visible = p.has_torch and p.battery < 0.3
 	battery_bar.value = p.battery
 	stamina_bar.value = p.stamina
 	stamina_bar.visible = p.stamina < 0.995
 	var t := ""
 	if game.state == "play":
 		if p.hidden:
-			t = "اخرج من الخزانة" if touch.visible else "[E] الخروج من الخزانة"
+			t = "[E] الخروج من الخزانة"
 		elif p.target:
-			t = p.target.get_prompt()
-			if not touch.visible:
-				t = "[E]  " + t
-	prompt.text = t
+			t = "[E]  " + p.target.get_prompt()
+	prompt.text = "" if touch.visible else t      # on phones the hand says it
 	dot.scale = Vector2.ONE * (2.0 if p.target else 1.0)
-	dot.visible = not p.hidden
+	dot.visible = not p.hidden and not (touch.visible and p.target != null)
+
+## A soft dark band that fades out at both ends, no frames.
+func _band(color: Color) -> StyleBoxTexture:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
+	g.colors = PackedColorArray([Color(color, 0.0), color, color, Color(color, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 256
+	t.height = 4
+	var box := StyleBoxTexture.new()
+	box.texture = t
+	box.set_content_margin_all(8)
+	return box
 
 func _button(parent: Node, text: String, cb: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(440, 62)
-	b.add_theme_font_override("font", bold)
-	b.add_theme_font_size_override("font_size", 26)
-	b.add_theme_color_override("font_color", Color(1.0, 0.97, 0.9))
+	b.custom_minimum_size = Vector2(520, 60)
+	b.add_theme_font_size_override("font_size", 28 if primary else 26)
+	b.add_theme_color_override("font_color", Color(1.0, 0.97, 0.92) if primary else Color(0.86, 0.85, 0.82))
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
-	b.add_theme_color_override("font_focus_color", Color(1.0, 0.97, 0.9))
-	b.add_theme_color_override("font_pressed_color", Color(0.08, 0.05, 0.02))
-	b.add_theme_color_override("font_hover_pressed_color", Color(0.08, 0.05, 0.02))
-	var fills := {"normal": Color(0.55, 0.1, 0.07, 0.97) if primary else Color(0.13, 0.12, 0.12, 0.96),
-		"hover": Color(0.68, 0.15, 0.1) if primary else Color(0.27, 0.22, 0.17), "pressed": Color(0.95, 0.78, 0.45)}
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = fills.get(st, Color(0, 0, 0, 0))
-		box.border_color = Color(1.0, 0.84, 0.54)
-		box.set_border_width_all(3)
-		box.set_corner_radius_all(12)
-		box.set_content_margin_all(10)
-		if st == "normal":
-			box.shadow_size = 7
-			box.shadow_color = Color(0, 0, 0, 0.6)
-		if st == "focus":
-			box.draw_center = false
-			box.set_border_width_all(0)
-		b.add_theme_stylebox_override(st, box)
+	b.add_theme_color_override("font_focus_color", Color(0.9, 0.89, 0.86))
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	b.add_theme_constant_override("outline_size", 6)
+	b.add_theme_stylebox_override("normal", _band(Color(0.2, 0.015, 0.01, 0.75) if primary else Color(0, 0, 0, 0.5)))
+	b.add_theme_stylebox_override("hover", _band(Color(0.34, 0.03, 0.02, 0.8)))
+	b.add_theme_stylebox_override("pressed", _band(Color(0.55, 0.05, 0.03, 0.92)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.pressed.connect(func() -> void:
 		game.audio.play("click", -8.0)
 		cb.call())
@@ -170,20 +184,18 @@ func ip_field(start: String) -> LineEdit:
 	var f := LineEdit.new()
 	f.text = start
 	f.caret_column = start.length()
-	f.custom_minimum_size = Vector2(440, 62)
+	f.custom_minimum_size = Vector2(440, 60)
 	f.max_length = 15
 	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	f.text_direction = Control.TEXT_DIRECTION_LTR
 	f.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
 	f.add_theme_font_size_override("font_size", 30)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.92, 0.9, 0.84)
-	box.border_color = Color(1.0, 0.84, 0.54)
-	box.set_border_width_all(3)
-	box.set_corner_radius_all(12)
+	box.bg_color = Color(0, 0, 0, 0.6)
+	box.border_color = Color(0.85, 0.82, 0.74, 0.8)
+	box.border_width_bottom = 2
 	f.add_theme_stylebox_override("normal", box)
-	f.add_theme_color_override("font_color", Color(0.06, 0.04, 0.02))
-	f.add_theme_color_override("caret_color", Color(0.06, 0.04, 0.02))
+	f.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
 	return f
 
 func close_screen() -> void:
@@ -203,7 +215,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	if extra:
 		center.anchor_bottom = 0.62     # stay above the phone keyboard
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 	var t := Label.new()

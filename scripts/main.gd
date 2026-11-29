@@ -50,7 +50,6 @@ func _ready() -> void:
 	test_mode = not args.is_empty()
 	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
 	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
-	show_fps = quality == PERF
 	_load_settings()
 	if not test_mode:
 		var previous := FileAccess.get_file_as_string(BOOT_MARK)
@@ -294,6 +293,7 @@ func _settings_buttons(refresh: Callable) -> Array:
 func show_menu() -> void:
 	state = "menu"
 	_lan_screen = ""
+	player.viewmodel.visible = false
 	hud.in_game.visible = false
 	hud.touch.visible = false
 	player.position = Vector3(0.25, 0.02, 1.1)
@@ -502,6 +502,7 @@ func coop_end(won_game: bool) -> void:
 	coop.running = false
 	monster.stop_hunting()
 	player.frozen = true
+	player.viewmodel.visible = false
 	hud.drop_note()
 	hud.touch.visible = false
 	hud.in_game.visible = false
@@ -527,6 +528,10 @@ func start() -> void:
 	hud.fade.color = Color(0, 0, 0, 1)
 	create_tween().tween_property(hud.fade, "color:a", 0.0, 2.5)
 	hud.say("استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.", 6.0)
+	if use_touch:
+		get_tree().create_timer(7.0, false).timeout.connect(func() -> void:
+			if state == "play" and coop == null and not player.has_torch:
+				hud.say("ضع إبهامك يسار الشاشة لتمشي، وادفعه بعيداً لتجري", 5.0))
 
 func capture_mouse() -> void:
 	if not use_touch and not test_mode:
@@ -552,7 +557,8 @@ func _pause_screen() -> void:
 		if net.is_host:
 			buttons.append(["إعادة الجولة للجميع", net.start_match])
 		buttons.append(["مغادرة الغرفة", leave_coop])
-	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة، والأيمن للنظر"
+	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر"
+	help = hud.objective.text + "\n" + help
 	if coop:
 		help += "\nانتبه: اللعبة لا تتوقف في اللعب الجماعي"
 	hud.show_screen("استراحة", help, buttons, 0.72)
@@ -629,7 +635,7 @@ func apply_pickup(id: int, by: int, mine: bool) -> void:
 	match kind:
 		"flashlight":
 			player.give_torch()
-			hud.say("المصباح اليدوي. " + ("زر «ضوء» لتشغيله وإطفائه." if use_touch else "اضغط F لتشغيله وإطفائه."), 5.0)
+			hud.say("المصباح اليدوي. " + ("المس صورة المصباح لتشغيله وإطفائه." if use_touch else "اضغط F لتشغيله وإطفائه."), 5.0)
 		"battery":
 			if mine:
 				player.battery = minf(player.battery + 0.45, 1.0)
@@ -765,6 +771,7 @@ func caught() -> void:
 	if player.hidden:
 		player.leave_locker()
 	player.velocity = Vector3.ZERO
+	player.viewmodel.visible = false
 	hud.touch.visible = false
 	hud.in_game.visible = false
 	audio.play("sting", 0.0, 1.15)
@@ -809,6 +816,7 @@ func win() -> void:
 	state = "won"
 	monster.vanish()
 	player.frozen = true
+	player.viewmodel.visible = false
 	hud.touch.visible = false
 	hud.in_game.visible = false
 	release_mouse()

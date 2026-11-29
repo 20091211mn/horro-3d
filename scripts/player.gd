@@ -27,6 +27,7 @@ var locker: Node3D = null
 var frozen := false
 var downed := false        # co-op: waiting for a friend
 var immune_time := 0.0
+var viewmodel: ViewModel
 var sensitivity := 1.0
 var shake := 0.0
 var target: Interactable = null
@@ -53,6 +54,9 @@ func setup(game_ref: Node) -> void:
 	cam.far = 60.0
 	add_child(cam)
 	cam.current = true
+	viewmodel = ViewModel.new()
+	cam.add_child(viewmodel)
+	viewmodel.setup(self)
 	torch_holder = Node3D.new()
 	cam.add_child(torch_holder)
 	torch = SpotLight3D.new()
@@ -70,12 +74,14 @@ func setup(game_ref: Node) -> void:
 	torch.shadow_blur = 1.0
 	torch.light_volumetric_fog_energy = 1.1
 	torch.visible = false
+	torch.light_cull_mask = 0xFFFFF & ~ViewModel.LAYER
 	torch_holder.add_child(torch)
 	spill = OmniLight3D.new()
 	spill.light_color = Color(1.0, 0.9, 0.75)
 	spill.light_energy = 0.12
 	spill.omni_range = 3.2
 	spill.visible = false
+	spill.light_cull_mask = 0xFFFFF & ~ViewModel.LAYER
 	torch_holder.add_child(spill)
 
 ## Light projectors must be uncompressed with mipmaps, so build it at runtime.
@@ -204,6 +210,7 @@ func _physics_process(delta: float) -> void:
 	cam.fov = lerpf(cam.fov, 78.0 if running and hspeed > 3.0 else 72.0, delta * 5.0)
 
 	_update_torch(delta)
+	viewmodel.update(delta, _bob, amp)
 	_update_target()
 
 func _update_torch(delta: float) -> void:

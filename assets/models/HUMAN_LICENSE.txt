@@ -1,0 +1,6 @@
+survivor.bin, survivor.json and hand.bin are derived (by tools/gen_human.py) from
+asset files of the MakeHuman project: base.obj, two shape targets, the default
+skeleton and its vertex weights.  Those assets were released under CC0 1.0
+(public domain dedication); see LICENSE.ASSETS.md in
+https://github.com/makehumancommunity/makehuman
+No MakeHuman source code (AGPL) is used or included.
