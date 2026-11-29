@@ -41,6 +41,8 @@ func _want(snd: String) -> bool:
 	return only.is_empty() or snd in only
 
 func _run() -> void:
+	while not game.booted:
+		await get_tree().process_frame
 	if _want("menu"):
 		await _wait(14)
 		await _snap("menu")

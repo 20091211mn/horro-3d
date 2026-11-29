@@ -57,7 +57,8 @@ func setup(game_ref: Node) -> void:
 	torch.position = Vector3(0.22, -0.2, -0.05)
 	torch.light_color = Color(1.0, 0.94, 0.82)
 	torch.light_energy = 8.0
-	torch.light_projector = _projector()
+	if not Gfx.is_compat():
+		torch.light_projector = _projector()
 	torch.spot_range = 19.0
 	torch.spot_angle = 37.0
 	torch.spot_angle_attenuation = 0.7
@@ -215,7 +216,7 @@ func _update_torch(delta: float) -> void:
 		var m: Monster = game.monster
 		if m.visible and m.global_position.distance_to(global_position) < 4.0 and randf() < 0.05:
 			k *= 0.25
-		torch.light_energy = 8.0 * k
+		torch.light_energy = (5.4 if Gfx.is_compat() else 8.0) * k
 
 func _update_target() -> void:
 	target = null

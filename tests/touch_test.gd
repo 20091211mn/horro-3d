@@ -47,6 +47,8 @@ func button_with_text(node: Node, text: String) -> Button:
 	return null
 
 func _run() -> void:
+	while not game.booted:
+		await get_tree().process_frame
 	await tick(10)
 	var start := button_with_text(game.hud.root, "ابدأ اللعب")
 	check(start != null, "menu is shown")

@@ -640,6 +640,9 @@ func _note(pos: Vector3, title: String, body: String) -> void:
 # ------------------------------------------------------------------ decals & debris
 
 func _decal(tex: String, pos: Vector3, size: float, rot_deg: Vector3, alpha := 1.0) -> void:
+	if Gfx.is_compat():
+		_flat_decal(tex, pos, size, rot_deg, alpha)
+		return
 	var d := Decal.new()
 	d.texture_albedo = load("res://assets/textures/%s.png" % tex)
 	d.size = Vector3(size, 0.16, size)
@@ -652,6 +655,20 @@ func _decal(tex: String, pos: Vector3, size: float, rot_deg: Vector3, alpha := 1
 	d.distance_fade_enabled = true
 	d.distance_fade_begin = 18.0
 	add_child(d)
+
+func _flat_decal(tex: String, pos: Vector3, size: float, rot_deg: Vector3, alpha: float) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://assets/textures/%s.png" % tex)
+	m.albedo_color = Color(1, 1, 1, alpha)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.45 if tex == "decal_blood" else 0.95
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(size, size)
+	var q := Build.add(self, plane, m, pos, rot_deg)
+	# lift off the surface; a random extra hair stops overlapping stains from flickering
+	q.position += q.basis.y * (0.009 + rng.randf() * 0.002)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.set_meta("dynamic", true)
 
 func _decals_and_debris() -> void:
 	for p in [Vector3(0.2, 0, -7.0), Vector3(-0.5, 0, -17.0), Vector3(4.9, 0, -22.5), Vector3(5.9, 0, -24.2), Vector3(-5.2, 0, -3.4), Vector3(0.3, 0, -26.0)]:

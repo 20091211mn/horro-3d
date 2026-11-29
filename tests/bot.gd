@@ -77,6 +77,8 @@ func take(kind: String, item_pos: Vector3, stand: Vector3) -> void:
 	await tick(4)
 
 func _run() -> void:
+	while not game.booted:
+		await get_tree().process_frame
 	game.start()
 	game.monster.set_physics_process(false)   # route test first, hunter tests afterwards
 	await tick(20)

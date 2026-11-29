@@ -186,6 +186,11 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	root.move_child(fade, -1)
 
+## Small grey line at the bottom of the current screen.
+func footer(text: String) -> void:
+	var l := _label(screen, 14, Color(0.6, 0.6, 0.58), Control.PRESET_BOTTOM_WIDE, Vector4(10, -30, -10, -8))
+	l.text = text
+
 func show_note(title: String, body: String) -> void:
 	game.state = "note"
 	touch.reset()

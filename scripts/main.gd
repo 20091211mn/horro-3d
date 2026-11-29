@@ -27,14 +27,29 @@ var _catch_t := 0.0
 var _danger := 0.0
 
 static var skip_menu := false
+const BOOT_MARK := "user://boot.txt"
+var booted := false
+var crashed_at := ""         # stage reached by a previous run that never finished starting
+var _alive_frames := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
 	test_mode = not args.is_empty()
 	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
-	quality = 1 if OS.has_feature("mobile") else 2
+	quality = 0 if OS.has_feature("mobile") else 2
 	_load_settings()
+	if not test_mode:
+		var previous := FileAccess.get_file_as_string(BOOT_MARK)
+		if previous != "" and previous != "ok":
+			crashed_at = previous
+			quality = 0
+	var loading := _loading_screen()
+	_mark("loading")
+	# let the loading text reach the screen before the heavy work starts
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_mark("building the level")
 	audio = GameAudio.new()
 	add_child(audio)
 	_environment()
@@ -60,6 +75,9 @@ func _ready() -> void:
 	hud.setup(self)
 	apply_quality()
 	_update_objective()
+	loading.queue_free()
+	booted = true
+	_mark("first 3D frames")
 	if skip_menu:
 		skip_menu = false
 		start()
@@ -72,9 +90,39 @@ func _ready() -> void:
 			node.set("game", self)
 			add_child(node)
 
+func _mark(stage: String) -> void:
+	if test_mode:
+		return
+	var f := FileAccess.open(BOOT_MARK, FileAccess.WRITE)
+	if f:
+		f.store_string(stage)
+
+func _loading_screen() -> CanvasLayer:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	layer.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var l := Label.new()
+	l.text = "جارٍ التحميل..."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 30)
+	l.add_theme_color_override("font_color", Color(0.86, 0.76, 0.56))
+	layer.add_child(l)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return layer
+
+## One line that tells which build and graphics chip are running (handy in bug reports).
+func device_line() -> String:
+	return "v%s  ·  %s  ·  %s" % [ProjectSettings.get_setting("application/config/version", "?"),
+		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
+
 ## The mobile renderer has no ambient occlusion / fog glow, so it needs a little more light.
 func _exposure() -> float:
-	var boost := 1.2 if RenderingServer.get_current_rendering_method() == "mobile" else 1.0
+	var boost := 1.0 if RenderingServer.get_current_rendering_method() == "forward_plus" else 1.25
 	return EXPOSURE[brightness] * boost
 
 func _environment() -> void:
@@ -123,7 +171,7 @@ func apply_quality() -> void:
 	env.fog_enabled = not env.volumetric_fog_enabled
 	var vp := get_viewport()
 	vp.msaa_3d = Viewport.MSAA_2X if quality >= 2 else Viewport.MSAA_DISABLED
-	vp.scaling_3d_scale = [0.67, 0.85 if OS.has_feature("mobile") else 1.0, 1.0][quality]
+	vp.scaling_3d_scale = [0.75 if OS.has_feature("mobile") else 0.67, 0.85 if OS.has_feature("mobile") else 1.0, 1.0][quality]
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
 	vp.positional_shadow_atlas_size = [2048, 2048, 4096][quality]
@@ -198,7 +246,11 @@ func show_menu() -> void:
 	buttons.append_array(_settings_buttons(show_menu))
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		buttons.append(["خروج", func() -> void: get_tree().quit()])
-	hud.show_screen("المناوبة الأخيرة", "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس", buttons, 0.34)
+	var subtitle := "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس"
+	if crashed_at != "":
+		subtitle = "توقفت اللعبة في المرة السابقة عند: %s\nشُغّلت الآن بأخف رسوم" % crashed_at
+	hud.show_screen("المناوبة الأخيرة", subtitle, buttons, 0.34)
+	hud.footer(device_line())
 
 func start() -> void:
 	hud.close_screen()
@@ -244,6 +296,8 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not booted:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and state == "play":
 		player.look_delta += event.relative * 0.0022
 	elif event is InputEventMouseButton and event.pressed and state == "play" and not use_touch:
@@ -270,6 +324,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.close_note()
 
 func _notification(what: int) -> void:
+	if not booted:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_mark("ok")     # leaving the app on purpose is not a crash
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST or (what == NOTIFICATION_APPLICATION_PAUSED):
 		if state == "play":
 			pause()
@@ -347,6 +405,12 @@ func _update_objective() -> void:
 # ------------------------------------------------------------------ tension, death, escape
 
 func _process(delta: float) -> void:
+	if not booted:
+		return
+	if _alive_frames <= 120:
+		_alive_frames += 1
+		if _alive_frames == 120:
+			_mark("ok")
 	if get_tree().paused:
 		return
 	var danger := 0.0
