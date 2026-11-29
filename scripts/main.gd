@@ -1,0 +1,435 @@
+extends Node
+## Game flow: menu, objectives, win / lose, graphics settings.
+
+const SETTINGS := "user://settings.cfg"
+const QUALITY_NAMES := ["منخفضة", "متوسطة", "عالية"]
+
+var state := "menu"          # menu, play, pause, note, caught, over, won
+var level: Level
+var player: Player
+var monster: Monster
+var hud: Hud
+var audio: GameAudio
+var env: Environment
+var post: ShaderMaterial
+var carried := 0
+var installed := 0
+var found := 0
+var quality := 2
+var sens := 1.0
+var brightness := 1          # 0 dark, 1 normal, 2 bright (useful on phone screens)
+const EXPOSURE := [1.0, 1.35, 1.9]
+var use_touch := false
+var test_mode := false
+var _glimpsed := false
+var _dormant_time := 0.0
+var _catch_t := 0.0
+var _danger := 0.0
+
+static var skip_menu := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var args := OS.get_cmdline_user_args()
+	test_mode = not args.is_empty()
+	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
+	quality = 1 if OS.has_feature("mobile") else 2
+	_load_settings()
+	audio = GameAudio.new()
+	add_child(audio)
+	_environment()
+	var world := Node3D.new()
+	world.name = "World"
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world)
+	level = Level.new()
+	world.add_child(level)
+	player = Player.new()
+	player.position = Vector3(0, 0.02, 6.6)
+	level.game = self
+	hud = Hud.new()
+	world.add_child(player)
+	player.setup(self)
+	player.sensitivity = sens
+	level.build(self)
+	monster = Monster.new()
+	world.add_child(monster)
+	monster.setup(self)
+	_post_layer()
+	add_child(hud)
+	hud.setup(self)
+	apply_quality()
+	_update_objective()
+	if skip_menu:
+		skip_menu = false
+		start()
+	else:
+		show_menu()
+	for a in args:
+		if a.begins_with("--run="):
+			var script: GDScript = load("res://tests/%s.gd" % a.trim_prefix("--run="))
+			var node: Node = script.new()
+			node.set("game", self)
+			add_child(node)
+
+## The mobile renderer has no ambient occlusion / fog glow, so it needs a little more light.
+func _exposure() -> float:
+	var boost := 1.2 if RenderingServer.get_current_rendering_method() == "mobile" else 1.0
+	return EXPOSURE[brightness] * boost
+
+func _environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.004, 0.006, 0.01)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.30, 0.38, 0.50)
+	env.ambient_light_energy = 0.12
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = _exposure()
+	env.tonemap_white = 6.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 1.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 0.92
+	env.ssao_radius = 0.65
+	env.ssao_intensity = 2.6
+	env.ssao_light_affect = 0.25
+	env.ssil_intensity = 0.9
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.1
+	env.ssr_fade_out = 2.0
+	env.volumetric_fog_density = 0.022
+	env.volumetric_fog_albedo = Color(0.75, 0.78, 0.8)
+	env.volumetric_fog_length = 26.0
+	env.volumetric_fog_ambient_inject = 0.0
+	env.volumetric_fog_anisotropy = 0.35
+	env.fog_light_color = Color(0.012, 0.016, 0.02)
+	env.fog_density = 0.035
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+## 2 = every Forward+ effect, 1 = balanced, 0 = weak devices.
+func apply_quality() -> void:
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = forward and quality >= 1
+	env.ssil_enabled = forward and quality >= 2
+	env.ssr_enabled = forward and quality >= 2
+	env.volumetric_fog_enabled = forward and quality >= 1
+	env.fog_enabled = not env.volumetric_fog_enabled
+	var vp := get_viewport()
+	vp.msaa_3d = Viewport.MSAA_2X if quality >= 2 else Viewport.MSAA_DISABLED
+	vp.scaling_3d_scale = [0.67, 0.85 if OS.has_feature("mobile") else 1.0, 1.0][quality]
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD,
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
+	vp.positional_shadow_atlas_size = [2048, 2048, 4096][quality]
+	# lamp shadows are the most expensive part on phones
+	for node in level.find_children("*", "Light3D", true, false):
+		var light := node as Light3D
+		if not light.has_meta("shadow"):
+			light.set_meta("shadow", light.shadow_enabled)
+		light.shadow_enabled = light.get_meta("shadow") and quality >= 1
+		if OS.has_feature("mobile") and light.distance_fade_enabled:
+			light.distance_fade_begin = 13.0
+			light.distance_fade_shadow = 8.0
+
+func _post_layer() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	rect.material = post
+	layer.add_child(rect)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+func _load_settings() -> void:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS) == OK:
+		quality = clampi(c.get_value("game", "quality", quality), 0, 2)
+		sens = c.get_value("game", "sensitivity", sens)
+		brightness = clampi(c.get_value("game", "brightness", brightness), 0, 2)
+
+func _save_settings() -> void:
+	var c := ConfigFile.new()
+	c.set_value("game", "quality", quality)
+	c.set_value("game", "sensitivity", sens)
+	c.set_value("game", "brightness", brightness)
+	c.save(SETTINGS)
+
+func _settings_buttons(refresh: Callable) -> Array:
+	var sens_name := "منخفضة" if sens < 0.8 else ("عالية" if sens > 1.2 else "عادية")
+	return [["السطوع: " + ["مظلم", "عادي", "ساطع"][brightness], func() -> void:
+			brightness = (brightness + 1) % 3
+			env.tonemap_exposure = _exposure()
+			_save_settings()
+			refresh.call()],
+		["جودة الرسوم: " + QUALITY_NAMES[quality], func() -> void:
+			quality = (quality + 1) % 3
+			apply_quality()
+			_save_settings()
+			refresh.call()],
+		["حساسية النظر: " + sens_name, func() -> void:
+			sens = 1.0 if sens < 0.8 else (0.6 if sens > 1.2 else 1.5)
+			player.sensitivity = sens
+			_save_settings()
+			refresh.call()]]
+
+func show_menu() -> void:
+	state = "menu"
+	hud.in_game.visible = false
+	hud.touch.visible = false
+	player.position = Vector3(0.25, 0.02, 1.1)
+	player.yaw = 0.03
+	player.pitch = -0.04
+	player.rotation.y = player.yaw
+	player.cam.rotation.x = player.pitch
+	var buttons: Array = [["ابدأ اللعب", func() -> void:
+		player.position = Vector3(0, 0.02, 6.6)
+		player.yaw = 0.0
+		player.pitch = -0.05
+		start()]]
+	buttons.append_array(_settings_buttons(show_menu))
+	if not OS.has_feature("web") and not OS.has_feature("mobile"):
+		buttons.append(["خروج", func() -> void: get_tree().quit()])
+	hud.show_screen("المناوبة الأخيرة", "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس", buttons, 0.34)
+
+func start() -> void:
+	hud.close_screen()
+	hud.in_game.visible = true
+	hud.touch.visible = use_touch
+	state = "play"
+	capture_mouse()
+	hud.fade.color = Color(0, 0, 0, 1)
+	create_tween().tween_property(hud.fade, "color:a", 0.0, 2.5)
+	hud.say("استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.", 6.0)
+
+func capture_mouse() -> void:
+	if not use_touch and not test_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func release_mouse() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func pause() -> void:
+	if state != "play":
+		return
+	state = "pause"
+	hud.touch.reset()
+	get_tree().paused = true
+	release_mouse()
+	_pause_screen()
+
+func _pause_screen() -> void:
+	var buttons: Array = [["متابعة", resume]]
+	buttons.append_array(_settings_buttons(_pause_screen))
+	buttons.append(["إعادة من البداية", restart])
+	hud.show_screen("استراحة", "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة، والأيمن للنظر", buttons, 0.72)
+
+func resume() -> void:
+	get_tree().paused = false
+	hud.close_screen()
+	state = "play"
+	capture_mouse()
+
+func restart() -> void:
+	get_tree().paused = false
+	skip_menu = true
+	get_tree().reload_current_scene()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and state == "play":
+		player.look_delta += event.relative * 0.0022
+	elif event is InputEventMouseButton and event.pressed and state == "play" and not use_touch:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			capture_mouse()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			player.interact()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_E:
+				if state == "play":
+					player.interact()
+				elif state == "note":
+					hud.close_note()
+			KEY_F:
+				if state == "play" and not player.hidden:
+					player.toggle_torch()
+			KEY_ESCAPE, KEY_P:
+				if state == "play":
+					pause()
+				elif state == "pause":
+					resume()
+				elif state == "note":
+					hud.close_note()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST or (what == NOTIFICATION_APPLICATION_PAUSED):
+		if state == "play":
+			pause()
+
+func emit_noise(pos: Vector3, radius: float) -> void:
+	if monster:
+		monster.hear(pos, radius)
+
+# ------------------------------------------------------------------ objectives
+
+func collect(kind: String) -> void:
+	audio.play("pickup", -5.0)
+	match kind:
+		"flashlight":
+			player.give_torch()
+			hud.say("المصباح اليدوي. " + ("زر «ضوء» لتشغيله وإطفائه." if use_touch else "اضغط F لتشغيله وإطفائه."), 5.0)
+		"battery":
+			player.battery = minf(player.battery + 0.45, 1.0)
+			hud.say("بطارية جديدة للمصباح", 2.5)
+		"fuse":
+			carried += 1
+			found += 1
+			hud.say("فيوز (%d من 3)" % found, 3.0)
+			if found == 1:
+				get_tree().create_timer(1.6, false).timeout.connect(func() -> void:
+					monster.activate()
+					hud.say("...لست وحدك هنا", 4.0))
+			else:
+				emit_noise(player.global_position, 18.0)
+	_update_objective()
+
+func panel_prompt() -> String:
+	if level.powered:
+		return "الكهرباء تعمل"
+	if carried > 0:
+		return "تركيب الفيوز"
+	return "لوحة الكهرباء — ينقصها %d فيوزات" % (3 - installed) if installed < 2 else "لوحة الكهرباء — ينقصها فيوز واحد"
+
+func use_panel() -> void:
+	if level.powered:
+		return
+	if carried == 0:
+		audio.play("click", -4.0, 0.6)
+		hud.say("اللوحة فارغة. ابحث عن الفيوزات.", 3.0)
+		return
+	while carried > 0:
+		level.panel_fuses[installed].visible = true
+		level.panel_slots[installed].emission = Color(0.1, 1.0, 0.25)
+		installed += 1
+		carried -= 1
+	audio.play("clang", -6.0, 1.6)
+	if installed >= 3:
+		level.set_powered()
+		audio.play("power", -2.0)
+		monster.enraged = true
+		monster.activate()
+		emit_noise(player.global_position, 60.0)
+		hud.say("عادت الكهرباء! باب الخروج مفتوح الآن... اهرب!", 5.0)
+	_update_objective()
+
+func _update_objective() -> void:
+	if hud == null or hud.objective == null:
+		return
+	var t := ""
+	if level.powered:
+		t = "اهرب من باب الخروج"
+	elif found == 0:
+		t = "اعثر على 3 فيوزات (0/3)"
+	elif found < 3:
+		t = "اعثر على الفيوزات (%d/3)" % found
+	else:
+		t = "ركّب الفيوزات في لوحة الكهرباء آخر الممر"
+	hud.objective.text = t
+
+# ------------------------------------------------------------------ tension, death, escape
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	var danger := 0.0
+	if monster.visible and (state == "play" or state == "note"):
+		var d := monster.global_position.distance_to(player.global_position)
+		danger = clampf(1.0 - (d - 1.5) / 10.0, 0.0, 1.0)
+		if monster.state == Monster.State.CHASE:
+			danger = maxf(danger, 0.65)
+		else:
+			danger *= 0.7
+	_danger = move_toward(_danger, danger, delta * 0.8)
+	post.set_shader_parameter("danger", 0.85 if state == "caught" else _danger)
+	if state == "play":
+		audio.heartbeat(_danger, delta)
+		_script_events(delta)
+		if player.global_position.z < -30.7:
+			win()
+	elif state == "caught":
+		_catch_scene(delta)
+
+func _script_events(delta: float) -> void:
+	var p := player.global_position
+	if not _glimpsed and found == 0 and player.has_torch and p.z < -5.0 and absf(p.x) < 1.6:
+		_glimpsed = true
+		monster.glimpse(Vector3(-4.0, 0, -16.5), Vector3(7.0, 0, -16.5))
+		audio.play("sting", -13.0, 0.7)
+	# if the player lingers after finding the torch, the hunt starts anyway
+	if player.has_torch and monster.state == Monster.State.DORMANT and found == 0:
+		_dormant_time += delta
+		if _dormant_time > 150.0:
+			monster.activate()
+
+func caught() -> void:
+	state = "caught"
+	_catch_t = 0.0
+	player.frozen = true
+	if player.hidden:
+		player.leave_locker()
+	player.velocity = Vector3.ZERO
+	hud.touch.visible = false
+	hud.in_game.visible = false
+	audio.play("sting", 0.0, 1.15)
+	var fwd := -player.cam.global_transform.basis.z
+	fwd.y = 0
+	var dir := (monster.global_position - player.global_position)
+	dir.y = 0
+	dir = dir.normalized() if dir.length() > 0.2 else fwd.normalized()
+	monster.global_position = player.global_position + dir * 0.82
+	monster.global_position.y = -0.24
+	monster.rotation.y = atan2(-dir.x, -dir.z)
+	player.torch_enabled = player.has_torch
+	player.battery = maxf(player.battery, 0.6)
+
+func _catch_scene(delta: float) -> void:
+	_catch_t += delta
+	var cam := player.cam
+	# keep the face itself at a fixed, shrinking distance in front of the eyes
+	var face := monster.model.face_position()
+	var flat := monster.global_position - player.global_position
+	flat.y = 0
+	flat = flat.normalized()
+	var wanted := cam.global_position + flat * lerpf(0.74, 0.56, clampf(_catch_t / 1.7, 0.0, 1.0)) + Vector3(0, 0.03, 0)
+	monster.global_position += (wanted - face) * minf(delta * 14.0, 1.0)
+	var d := monster.model.face_position() + Vector3(0, -0.05, 0) - cam.global_position
+	var k := minf(delta * 11.0, 1.0)
+	cam.global_rotation = Vector3(lerp_angle(cam.global_rotation.x, atan2(d.y, Vector2(d.x, d.z).length()), k),
+		lerp_angle(cam.global_rotation.y, atan2(-d.x, -d.z), k), sin(_catch_t * 47.0) * 0.035)
+	cam.fov = lerpf(cam.fov, 58.0, minf(delta * 3.0, 1.0))
+	player.torch.visible = player.has_torch and fmod(_catch_t * 11.0, 1.0) > 0.18
+	if _catch_t > 1.7:
+		state = "over"
+		hud.fade.color = Color(0, 0, 0, 1)
+		release_mouse()
+		hud.show_screen("أمسك بك", "حاول مرة أخرى. استمع إلى أنفاسه، واستخدم الخزائن.",
+			[["حاول مجدداً", restart]], 1.0, Color(0.75, 0.08, 0.05))
+		hud.fade.color = Color(0, 0, 0, 0)
+
+func win() -> void:
+	state = "won"
+	monster.vanish()
+	player.frozen = true
+	hud.touch.visible = false
+	hud.in_game.visible = false
+	release_mouse()
+	hud.show_screen("نجوت", "خرجت إلى الليل... لكن باب الغرفة ١٣ ما زال مفتوحاً.",
+		[["العب من جديد", restart]], 0.86)

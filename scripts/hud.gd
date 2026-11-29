@@ -1,0 +1,227 @@
+class_name Hud
+extends CanvasLayer
+## All 2D interface (Arabic).
+
+const GOLD := Color(0.86, 0.76, 0.56)
+const INK := Color(0.86, 0.85, 0.8)
+
+var game: Node
+var root: Control
+var in_game: Control
+var objective: Label
+var prompt: Label
+var message: Label
+var dot: ColorRect
+var battery_bar: ProgressBar
+var stamina_bar: ProgressBar
+var battery_box: Control
+var screen: Control
+var note: Control
+var fade: ColorRect
+var touch: TouchControls
+var bold: Font
+var _msg_t := 0.0
+
+func setup(game_ref: Node) -> void:
+	game = game_ref
+	bold = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	root = _full(Control.new(), self)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	in_game = _full(Control.new(), root)
+	in_game.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objective = _label(in_game, 21, INK, Control.PRESET_TOP_WIDE, Vector4(30, 24, -110, 90))
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	prompt = _label(in_game, 22, GOLD, Control.PRESET_CENTER, Vector4(-450, 55, 450, 95))
+	message = _label(in_game, 24, INK, Control.PRESET_CENTER_BOTTOM, Vector4(-500, -190, 500, -110))
+	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dot = ColorRect.new()
+	dot.color = Color(1, 1, 1, 0.5)
+	in_game.add_child(dot)
+	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	dot.offset_left = -2
+	dot.offset_top = -2
+	dot.offset_right = 2
+	dot.offset_bottom = 2
+	battery_box = Control.new()
+	in_game.add_child(battery_box)
+	battery_box.position = Vector2(30, 28)
+	var bl := _label(battery_box, 15, INK, Control.PRESET_TOP_LEFT, Vector4(0, -4, 200, 20))
+	bl.text = "البطارية"
+	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	battery_bar = _bar(battery_box, Vector2(0, 24), GOLD)
+	stamina_bar = _bar(battery_box, Vector2(0, 40), Color(0.6, 0.72, 0.75))
+	touch = TouchControls.new()
+	touch.game = game
+	root.add_child(touch)
+	touch.visible = false
+	fade = ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full(fade, root)
+
+func _full(c: Control, parent: Node) -> Control:
+	parent.add_child(c)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return c
+
+func _label(parent: Node, size: int, color: Color, preset: int, off: Vector4) -> Label:
+	var l := Label.new()
+	parent.add_child(l)
+	l.set_anchors_preset(preset)
+	l.offset_left = off.x
+	l.offset_top = off.y
+	l.offset_right = off.z
+	l.offset_bottom = off.w
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 5)
+	return l
+
+func _bar(parent: Control, pos: Vector2, color: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.001
+	parent.add_child(b)
+	b.position = pos
+	b.size = Vector2(190, 7)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.5)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = color * Color(1, 1, 1, 0.85)
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	return b
+
+func say(text: String, seconds := 4.0) -> void:
+	message.text = text
+	_msg_t = seconds
+
+func _process(delta: float) -> void:
+	_msg_t -= delta
+	message.modulate.a = clampf(_msg_t, 0.0, 1.0)
+	var p: Player = game.player
+	if p == null:
+		return
+	battery_box.visible = p.has_torch
+	battery_bar.value = p.battery
+	stamina_bar.value = p.stamina
+	stamina_bar.visible = p.stamina < 0.995
+	var t := ""
+	if game.state == "play":
+		if p.hidden:
+			t = "اخرج من الخزانة" if touch.visible else "[E] الخروج من الخزانة"
+		elif p.target:
+			t = p.target.get_prompt()
+			if not touch.visible:
+				t = "[E]  " + t
+	prompt.text = t
+	dot.scale = Vector2.ONE * (2.0 if p.target else 1.0)
+	dot.visible = not p.hidden
+
+func _button(parent: Node, text: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(330, 52)
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", INK)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.03, 0.03, 0.035, 0.72) if st == "normal" else Color(0.22, 0.06, 0.04, 0.85)
+		s.border_color = Color(0.75, 0.62, 0.42, 0.75 if st != "normal" else 0.28)
+		s.set_border_width_all(1)
+		s.set_corner_radius_all(3)
+		if st == "focus":
+			s.bg_color = Color(0, 0, 0, 0)
+		b.add_theme_stylebox_override(st, s)
+	b.pressed.connect(func() -> void:
+		game.audio.play("click", -8.0)
+		cb.call())
+	parent.add_child(b)
+	return b
+
+func close_screen() -> void:
+	if screen:
+		screen.queue_free()
+		screen = null
+
+## Full screen menu. buttons: Array of [text, callable]
+func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, title_color := GOLD) -> void:
+	close_screen()
+	screen = _full(Control.new(), root)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, dim)
+	_full(bg, screen)
+	var center := CenterContainer.new()
+	_full(center, screen)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(v)
+	var t := Label.new()
+	t.text = title
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", bold)
+	t.add_theme_font_size_override("font_size", 62)
+	t.add_theme_color_override("font_color", title_color)
+	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	t.add_theme_constant_override("outline_size", 12)
+	v.add_child(t)
+	var s := Label.new()
+	s.text = subtitle
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s.add_theme_font_size_override("font_size", 19)
+	s.add_theme_color_override("font_color", INK)
+	s.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	s.add_theme_constant_override("outline_size", 6)
+	v.add_child(s)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 12
+	v.add_child(gap)
+	for item in buttons:
+		var b := _button(v, item[0], item[1])
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	root.move_child(fade, -1)
+
+func show_note(title: String, body: String) -> void:
+	game.state = "note"
+	touch.reset()
+	note = _full(Control.new(), root)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.7)
+	_full(bg, note)
+	var center := CenterContainer.new()
+	_full(center, note)
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.74, 0.68, 0.52)
+	style.set_content_margin_all(34)
+	style.shadow_size = 24
+	style.shadow_color = Color(0, 0, 0, 0.7)
+	panel.add_theme_stylebox_override("panel", style)
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 18)
+	panel.add_child(v)
+	for pair in [[title, 28], [body, 21]]:
+		var l := Label.new()
+		l.text = pair[0]
+		l.custom_minimum_size.x = 600
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.text_direction = Control.TEXT_DIRECTION_RTL
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		l.add_theme_font_size_override("font_size", pair[1])
+		l.add_theme_color_override("font_color", Color(0.09, 0.06, 0.04))
+		v.add_child(l)
+	var b := _button(v, "إغلاق", close_note)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	game.release_mouse()
+
+func close_note() -> void:
+	if note:
+		note.queue_free()
+		note = null
+		game.resume()

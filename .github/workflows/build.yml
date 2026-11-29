@@ -1,0 +1,119 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  RELEASES: https://github.com/godotengine/godot/releases/download
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download Godot and export templates
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="$RELEASES/$GODOT_VERSION-stable"
+          curl -fsSL --retry 3 -o godot.zip "$base/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o templates.tpz "$base/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          unzip -q godot.zip
+          mv "Godot_v$GODOT_VERSION-stable_linux.x86_64" godot
+          dest="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$dest"
+          unzip -q templates.tpz
+          mv templates/* "$dest/"
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+
+      - name: Automated play-through
+        run: |
+          set -o pipefail
+          timeout 600 "$GODOT" --headless --path . -- --run=bot | tee bot.log
+          grep -q "RESULT: 0 failure" bot.log
+
+      - name: Touch controls test
+        run: |
+          set -o pipefail
+          timeout 300 "$GODOT" --headless --path . -- --run=touch_test --touch | tee touch.log
+          grep -q "RESULT: 0 failure" touch.log
+
+      - name: Configure Android export
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.config/godot"
+          series="${GODOT_VERSION%.*}"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' \
+            "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-$series.tres"
+
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build
+          "$GODOT" --headless --path . --export-debug Android build/NightShift.apk
+          test -s build/NightShift.apk
+
+      - name: Export Windows
+        run: |
+          mkdir -p build/windows
+          "$GODOT" --headless --path . --export-release Windows build/windows/NightShift.exe
+          test -s build/windows/NightShift.exe
+          cd build/windows && zip -q -r ../NightShift-Windows.zip .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightShift-Android
+          path: build/NightShift.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightShift-Windows
+          path: build/windows
+
+  release:
+    # puts the APK on the repository's Releases page so it can be downloaded straight from a phone
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NightShift-Android
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: NightShift-Windows
+          path: win
+      - name: Publish "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd win && zip -q -r ../out/NightShift-Windows.zip .)
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest out/NightShift.apk out/NightShift-Windows.zip \
+            --target "$GITHUB_SHA" --title "أحدث نسخة" --notes "بُنيت تلقائياً من الفرع main."
