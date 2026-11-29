@@ -23,7 +23,8 @@ var knows_locker: Node3D = null
 var voice: AudioStreamPlayer3D
 var breath: AudioStreamPlayer3D
 var _growl_cd := 0.0
-var _stuck := 0.0
+var prey: Node3D = null       # Player (this device) or Survivor (a friend over LAN)
+var _rest := 0.0              # co-op: pause after catching someone
 
 func setup(game_ref: Node) -> void:
 	game = game_ref
@@ -39,6 +40,8 @@ func setup(game_ref: Node) -> void:
 
 func vanish() -> void:
 	state = State.DORMANT
+	prey = null
+	model.staring = false
 	visible = false
 	global_position = Vector3(0, -20, 0)
 	breath.stop()
@@ -48,6 +51,10 @@ func appear(pos: Vector3) -> void:
 	global_position = pos
 	if not breath.playing:
 		breath.play()
+
+func stop_hunting() -> void:
+	_rest = 0.0
+	vanish()
 
 ## Scripted first sighting: crosses the far end of the corridor and is gone.
 func glimpse(from: Vector3, to: Vector3) -> void:
@@ -59,23 +66,31 @@ func glimpse(from: Vector3, to: Vector3) -> void:
 func activate() -> void:
 	if state != State.DORMANT and state != State.GLIMPSE:
 		return
-	var pp: Vector3 = game.player.global_position
+	var others: Array = game.targets()
 	var best := Vector3.ZERO
 	var score := -1.0
 	for p in Level.PATROL:
-		var d: float = p.distance_to(pp)
+		var d := INF
+		for t in others:
+			d = minf(d, p.distance_to(t.global_position))
 		if d > score:
 			score = d
 			best = p
 	appear(best)
+	model.staring = false
 	state = State.PATROL
 	_next_patrol()
 	_say("growl")
 
-func _say(snd: String) -> void:
+## Plays a vocal sound here only.
+func voice_now(snd: String) -> void:
 	voice.stream = game.audio.stream(snd)
 	voice.pitch_scale = randf_range(0.88, 1.08)
 	voice.play()
+
+func _say(snd: String) -> void:
+	voice_now(snd)
+	game.tell_others("say", [snd])
 
 func _go(to: Vector3) -> void:
 	target = to
@@ -83,7 +98,8 @@ func _go(to: Vector3) -> void:
 	path_i = 0
 
 func _next_patrol() -> void:
-	var pp: Vector3 = game.player.global_position
+	var around: Array = game.targets()
+	var pp: Vector3 = around.pick_random().global_position if not around.is_empty() else global_position
 	# drifts towards the player's neighbourhood so the tension never dies
 	var options := Level.PATROL.duplicate()
 	options.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_to(pp) < b.distance_to(pp))
@@ -100,12 +116,11 @@ func hear(pos: Vector3, radius: float) -> void:
 		timer = 0.0
 		_go(pos)
 
-func can_see_player() -> bool:
-	var p: Player = game.player
+func can_see(p: Node3D) -> bool:
 	if p.hidden:
 		return false
 	var eye := global_position + Vector3(0, 1.95, 0)
-	var to := p.eye_position() - eye
+	var to: Vector3 = p.eye_position() - eye
 	var dist := to.length()
 	var sight := 13.0 if p.flashlight_on() else 7.0
 	if state == State.CHASE:
@@ -120,15 +135,52 @@ func can_see_player() -> bool:
 	var q := PhysicsRayQueryParameters3D.create(eye, p.eye_position(), 1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+func can_see_player() -> bool:
+	return can_see(game.player)
+
+## Keeps chasing the same victim while they are in sight, otherwise picks the nearest visible one.
+func _look_around() -> bool:
+	var options: Array = game.targets()
+	if prey != null and (not is_instance_valid(prey) or not options.has(prey)):
+		prey = null
+		if state == State.CHASE:
+			state = State.SEARCH
+			timer = 5.0
+			knows_locker = null
+	if prey and state == State.CHASE and can_see(prey):
+		return true
+	var best: Node3D = null
+	for t in options:
+		if can_see(t) and (best == null or global_position.distance_to(t.global_position) < global_position.distance_to(best.global_position)):
+			best = t
+	if best:
+		# while chasing, only switch once the old victim has been out of sight a moment
+		if state != State.CHASE or lost_time > 0.8 or prey == null:
+			prey = best
+			return true
+	return false
+
+func forget(who: Node3D) -> void:
+	if prey == who:
+		prey = null
+		knows_locker = null
+		if state == State.CHASE:
+			state = State.SEARCH
+			timer = 5.0
+
 func _physics_process(delta: float) -> void:
-	if state == State.DORMANT or game.state != "play":
-		if state == State.CATCH:
-			return
-		model.gait = 0.0
+	var coop_game: bool = game.coop != null
+	if state == State.DORMANT or (not coop_game and game.state != "play"):
+		if _rest > 0.0:
+			_tick_rest(delta)
+		elif state != State.CATCH:
+			model.gait = 0.0
+		return
+	if state == State.CATCH:
+		_tick_rest(delta)
 		return
 	_growl_cd -= delta
 	var speed := 0.0
-	var p: Player = game.player
 	if state == State.GLIMPSE:
 		speed = 2.4
 		if _follow(delta, speed):
@@ -136,15 +188,19 @@ func _physics_process(delta: float) -> void:
 		model.gait = 1.3
 		return
 
-	if can_see_player():
-		var dist := global_position.distance_to(p.global_position)
+	if _look_around():
+		var dist := global_position.distance_to(prey.global_position)
 		seen_time += delta * (3.0 if dist < 3.5 else 1.0)
 		if seen_time > 0.55 and state != State.CHASE:
 			state = State.CHASE
+			knows_locker = null
 			repath = 0.0
 			if _growl_cd <= 0.0:
 				_say("scream")
-				game.audio.play("sting", -7.0)
+				if prey == game.player:
+					game.audio.play("sting", -7.0)
+				else:
+					game.coop.net.to_one(game.coop.peer_of(prey), "sting")
 				_growl_cd = 9.0
 		if state == State.CHASE:
 			lost_time = 0.0
@@ -183,24 +239,39 @@ func _physics_process(delta: float) -> void:
 			repath -= delta
 			if knows_locker:
 				if _follow(delta, speed) or global_position.distance_to(knows_locker.global_position) < 1.25:
-					_catch()
+					if prey:
+						_catch(prey)
 			else:
-				if repath <= 0.0 and lost_time < 1.6:
+				if repath <= 0.0 and lost_time < 1.6 and prey:
 					repath = 0.22
-					_go(p.global_position)
+					_go(prey.global_position)
 				var arrived := _follow(delta, speed)
 				if lost_time > 4.5 or (arrived and lost_time > 1.2):
 					state = State.SEARCH
 					timer = 7.0
 
-	var d := global_position.distance_to(p.global_position)
-	if not p.hidden and d < 0.95 and state != State.CATCH and can_reach(p):
-		_catch()
+	var closest := INF
+	for t in game.targets():
+		var d: float = global_position.distance_to(t.global_position)
+		closest = minf(closest, d)
+		if state != State.CATCH and not t.hidden and d < 0.95 and can_reach(t):
+			_catch(t)
 	if state != State.CATCH:
 		model.gait = 0.0 if speed <= 0.0 else (2.0 if state == State.CHASE else clampf(speed / 1.2, 0.6, 1.2))
-		model.reach = 1.0 if state == State.CHASE and d < 5.0 else (0.45 if state == State.CHASE else 0.0)
+		model.reach = 1.0 if state == State.CHASE and closest < 5.0 else (0.45 if state == State.CHASE else 0.0)
 
-func can_reach(p: Player) -> bool:
+## Co-op: after a catch the hunter slips away for a while so friends can help.
+func _tick_rest(delta: float) -> void:
+	if _rest <= 0.0:
+		return
+	var before := _rest
+	_rest -= delta
+	if before > 9.0 and _rest <= 9.0:
+		vanish()
+	if _rest <= 0.0:
+		activate()
+
+func can_reach(p: Node3D) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.2, 0), p.global_position + Vector3(0, 1.2, 0), 1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -220,19 +291,26 @@ func _follow(delta: float, speed: float) -> bool:
 			var rel: Vector3 = door.center() - global_position
 			if rel.dot(dir) > 0.25:
 				door.set_open(true, state == State.CHASE)
+				game.tell_others("door", [game.level.doors.find(door), true, state == State.CHASE])
 	global_position += dir * minf(speed * delta, to.length())
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(delta * 7.0, 1.0))
 	return false
 
-func player_hid(locker: Node3D) -> void:
-	if state == State.CHASE and lost_time < 0.25 and global_position.distance_to(locker.global_position) < 9.0:
+func player_hid(who: Node3D, locker: Node3D) -> void:
+	if state == State.CHASE and prey == who and lost_time < 0.25 and global_position.distance_to(locker.global_position) < 9.0:
 		knows_locker = locker
 		_go(locker.global_position + locker.global_transform.basis.z * 0.9)
 
-func _catch() -> void:
+func _catch(victim: Node3D) -> void:
 	state = State.CATCH
+	prey = null
+	knows_locker = null
 	model.gait = 0.0
 	model.reach = 0.75
 	model.staring = true
 	_say("scream")
-	game.caught()
+	if game.coop:
+		_rest = 11.5
+		game.coop.catch_player(victim)
+	else:
+		game.caught()

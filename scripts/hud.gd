@@ -30,14 +30,17 @@ func setup(game_ref: Node) -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	in_game = _full(Control.new(), root)
 	in_game.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	objective = _label(in_game, 21, INK, Control.PRESET_TOP_WIDE, Vector4(30, 24, -110, 90))
+	objective = _label(in_game, 21, INK, Control.PRESET_TOP_WIDE, Vector4(30, 24, -135, 90))
 	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	prompt = _label(in_game, 22, GOLD, Control.PRESET_CENTER, Vector4(-450, 55, 450, 95))
+	prompt = _label(in_game, 27, Color(1.0, 0.88, 0.62), Control.PRESET_CENTER, Vector4(-450, 55, 450, 100))
 	message = _label(in_game, 24, INK, Control.PRESET_CENTER_BOTTOM, Vector4(-500, -190, 500, -110))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fps = _label(root, 16, Color(0.55, 0.95, 0.55), Control.PRESET_TOP_LEFT, Vector4(30, 78, 260, 104))
+	fps = _label(root, 17, Color(0.55, 0.95, 0.55), Control.PRESET_TOP_LEFT, Vector4(30, 78, 260, 104))
 	fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	fps.text_direction = Control.TEXT_DIRECTION_LTR
+	bold = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	prompt.add_theme_font_override("font", bold)
+	prompt.add_theme_constant_override("outline_size", 8)
 	dot = ColorRect.new()
 	dot.color = Color(1, 1, 1, 0.5)
 	in_game.add_child(dot)
@@ -129,26 +132,59 @@ func _process(delta: float) -> void:
 	dot.scale = Vector2.ONE * (2.0 if p.target else 1.0)
 	dot.visible = not p.hidden
 
-func _button(parent: Node, text: String, cb: Callable) -> Button:
+func _button(parent: Node, text: String, cb: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(330, 48)
-	b.add_theme_font_size_override("font_size", 22)
-	b.add_theme_color_override("font_color", INK)
+	b.custom_minimum_size = Vector2(440, 62)
+	b.add_theme_font_override("font", bold)
+	b.add_theme_font_size_override("font_size", 26)
+	b.add_theme_color_override("font_color", Color(1.0, 0.97, 0.9))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", Color(1.0, 0.97, 0.9))
+	b.add_theme_color_override("font_pressed_color", Color(0.08, 0.05, 0.02))
+	b.add_theme_color_override("font_hover_pressed_color", Color(0.08, 0.05, 0.02))
+	var fills := {"normal": Color(0.55, 0.1, 0.07, 0.97) if primary else Color(0.13, 0.12, 0.12, 0.96),
+		"hover": Color(0.68, 0.15, 0.1) if primary else Color(0.27, 0.22, 0.17), "pressed": Color(0.95, 0.78, 0.45)}
 	for st in ["normal", "hover", "pressed", "focus"]:
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.03, 0.03, 0.035, 0.72) if st == "normal" else Color(0.22, 0.06, 0.04, 0.85)
-		s.border_color = Color(0.75, 0.62, 0.42, 0.75 if st != "normal" else 0.28)
-		s.set_border_width_all(1)
-		s.set_corner_radius_all(3)
+		var box := StyleBoxFlat.new()
+		box.bg_color = fills.get(st, Color(0, 0, 0, 0))
+		box.border_color = Color(1.0, 0.84, 0.54)
+		box.set_border_width_all(3)
+		box.set_corner_radius_all(12)
+		box.set_content_margin_all(10)
+		if st == "normal":
+			box.shadow_size = 7
+			box.shadow_color = Color(0, 0, 0, 0.6)
 		if st == "focus":
-			s.bg_color = Color(0, 0, 0, 0)
-		b.add_theme_stylebox_override(st, s)
+			box.draw_center = false
+			box.set_border_width_all(0)
+		b.add_theme_stylebox_override(st, box)
 	b.pressed.connect(func() -> void:
 		game.audio.play("click", -8.0)
 		cb.call())
 	parent.add_child(b)
 	return b
+
+## Text box for typing a room address.
+func ip_field(start: String) -> LineEdit:
+	var f := LineEdit.new()
+	f.text = start
+	f.caret_column = start.length()
+	f.custom_minimum_size = Vector2(440, 62)
+	f.max_length = 15
+	f.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	f.text_direction = Control.TEXT_DIRECTION_LTR
+	f.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
+	f.add_theme_font_size_override("font_size", 30)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.92, 0.9, 0.84)
+	box.border_color = Color(1.0, 0.84, 0.54)
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(12)
+	f.add_theme_stylebox_override("normal", box)
+	f.add_theme_color_override("font_color", Color(0.06, 0.04, 0.02))
+	f.add_theme_color_override("caret_color", Color(0.06, 0.04, 0.02))
+	return f
 
 func close_screen() -> void:
 	if screen:
@@ -156,7 +192,7 @@ func close_screen() -> void:
 		screen = null
 
 ## Full screen menu. buttons: Array of [text, callable]
-func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, title_color := GOLD) -> void:
+func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, title_color := GOLD, extra: Control = null) -> void:
 	close_screen()
 	screen = _full(Control.new(), root)
 	var bg := ColorRect.new()
@@ -164,15 +200,17 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	_full(bg, screen)
 	var center := CenterContainer.new()
 	_full(center, screen)
+	if extra:
+		center.anchor_bottom = 0.62     # stay above the phone keyboard
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 12)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 	var t := Label.new()
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", bold)
-	t.add_theme_font_size_override("font_size", 56)
+	t.add_theme_font_size_override("font_size", 50)
 	t.add_theme_color_override("font_color", title_color)
 	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	t.add_theme_constant_override("outline_size", 12)
@@ -180,16 +218,19 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	var s := Label.new()
 	s.text = subtitle
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	s.add_theme_font_size_override("font_size", 19)
+	s.add_theme_font_size_override("font_size", 21)
 	s.add_theme_color_override("font_color", INK)
 	s.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	s.add_theme_constant_override("outline_size", 6)
 	v.add_child(s)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 12
+	gap.custom_minimum_size.y = 4
 	v.add_child(gap)
-	for item in buttons:
-		var b := _button(v, item[0], item[1])
+	if extra:
+		extra.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(extra)
+	for i in buttons.size():
+		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != "الإعدادات")
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	root.move_child(fade, -1)
 
@@ -228,9 +269,15 @@ func show_note(title: String, body: String) -> void:
 		l.add_theme_font_size_override("font_size", pair[1])
 		l.add_theme_color_override("font_color", Color(0.09, 0.06, 0.04))
 		v.add_child(l)
-	var b := _button(v, "إغلاق", close_note)
+	var b := _button(v, "إغلاق", close_note, true)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	game.release_mouse()
+
+## Removes an open note without touching the game state.
+func drop_note() -> void:
+	if note:
+		note.queue_free()
+		note = null
 
 func close_note() -> void:
 	if note:

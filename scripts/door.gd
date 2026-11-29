@@ -37,7 +37,7 @@ func _use() -> void:
 		game.audio.play_at("clang", global_position + Vector3.UP, -12.0, 1.5)
 		return
 	set_open(not is_open)
-	game.emit_noise(global_position, 6.0)
+	game.door_used(self)
 
 ## swing: which way the leaf rotates (+1 / -1).
 var swing := 1.0

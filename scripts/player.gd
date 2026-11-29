@@ -25,6 +25,8 @@ var auto_move := Vector2.ZERO   # used by the automated tests
 var hidden := false
 var locker: Node3D = null
 var frozen := false
+var downed := false        # co-op: waiting for a friend
+var immune_time := 0.0
 var sensitivity := 1.0
 var shake := 0.0
 var target: Interactable = null
@@ -85,6 +87,9 @@ func _projector() -> Texture2D:
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
+func immune() -> bool:
+	return immune_time > 0.0
+
 func eye_position() -> Vector3:
 	return cam.global_position
 
@@ -108,7 +113,7 @@ func face(point: Vector3) -> void:
 func enter_locker(node: Node3D) -> void:
 	if hidden:
 		return
-	game.monster.player_hid(node)
+	game.report_hid(node)
 	hidden = true
 	locker = node
 	_outside = global_transform
@@ -131,7 +136,7 @@ func leave_locker() -> void:
 	game.audio.play("door", -9.0, 1.4)
 
 func interact() -> void:
-	if frozen:
+	if frozen or downed:
 		return
 	if hidden:
 		leave_locker()
@@ -140,6 +145,7 @@ func interact() -> void:
 
 func _physics_process(delta: float) -> void:
 	_t += delta
+	immune_time = maxf(immune_time - delta, 0.0)
 	if game.state != "play" or frozen:
 		velocity = Vector3.ZERO
 		return
@@ -158,7 +164,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): move.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): move.x += 1.0
 	move = move.limit_length(1.0)
-	if hidden:
+	if hidden or downed:
 		move = Vector2.ZERO
 	var wants_run := (Input.is_physical_key_pressed(KEY_SHIFT) or touch_run) and move.y < -0.2
 	if exhausted and stamina > 0.35:
@@ -190,11 +196,11 @@ func _physics_process(delta: float) -> void:
 			game.emit_noise(global_position, 11.0)
 	var amp := clampf(hspeed / RUN, 0.0, 1.0)
 	var breathing := sin(_t * (5.0 if exhausted else 1.6)) * (0.012 if exhausted else 0.004)
-	cam.position = Vector3(cos(_bob * 0.5) * 0.035 * amp, (1.69 if hidden else EYE) + sin(_bob) * 0.05 * amp + breathing, 0)
+	cam.position = Vector3(cos(_bob * 0.5) * 0.035 * amp, (0.42 if downed else (1.69 if hidden else EYE)) + sin(_bob) * 0.05 * amp + breathing, 0)
 	if hidden:
 		cam.position.z = -0.17   # eyes just behind the louvres
 	shake = move_toward(shake, 0.0, delta * 1.4)
-	cam.rotation = Vector3(pitch + randf_range(-1, 1) * 0.025 * shake, randf_range(-1, 1) * 0.025 * shake, cos(_bob * 0.5) * 0.006 * amp)
+	cam.rotation = Vector3(pitch + randf_range(-1, 1) * 0.025 * shake, randf_range(-1, 1) * 0.025 * shake, cos(_bob * 0.5) * 0.006 * amp + (0.32 if downed else 0.0))
 	cam.fov = lerpf(cam.fov, 78.0 if running and hspeed > 3.0 else 72.0, delta * 5.0)
 
 	_update_torch(delta)
@@ -220,7 +226,7 @@ func _update_torch(delta: float) -> void:
 
 func _update_target() -> void:
 	target = null
-	if hidden:
+	if hidden or downed:
 		return
 	var from := cam.global_position
 	var to := from - cam.global_transform.basis.z * 2.3

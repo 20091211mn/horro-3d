@@ -14,6 +14,8 @@ var astar := AStarGrid2D.new()
 var blockers: Array[Rect2] = []
 var doors: Array[Door] = []
 var exit_door: Door
+var pickups := {}            # id -> {kind, nodes}
+var _next_pickup := 0
 var lights: Array[Dictionary] = []
 var lockers: Array[Node3D] = []
 var panel_slots: Array[StandardMaterial3D] = []
@@ -642,16 +644,23 @@ func _pickup(kind: String, pos: Vector3, text: String) -> void:
 	glint.position = pos + Vector3(0, 0.22, 0)
 	glint.add_to_group("glint")
 	add_child(glint)
-	var holder: Array = []
+	var id := _next_pickup
+	_next_pickup += 1
 	var it := Interactable.make(self, Vector3(0.34, 0.24, 0.34), pos,
 		func() -> String: return text,
-		func() -> void:
-			game.collect(kind)
-			n.queue_free()
-			glint.queue_free()
-			holder[0].queue_free())
+		func() -> void: game.take_pickup(id))
 	it.set_meta("kind", kind)
-	holder.append(it)
+	pickups[id] = {"kind": kind, "nodes": [n, glint, it]}
+
+## Removes a pickup and returns its kind ("" if someone already took it).
+func remove_pickup(id: int) -> String:
+	if not pickups.has(id):
+		return ""
+	var entry: Dictionary = pickups[id]
+	pickups.erase(id)
+	for node in entry.nodes:
+		node.queue_free()
+	return entry.kind
 
 func _note(pos: Vector3, title: String, body: String) -> void:
 	var paper := Mats.flat(Color(0.58, 0.53, 0.38), 0.95)

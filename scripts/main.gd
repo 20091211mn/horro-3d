@@ -36,6 +36,13 @@ const BOOT_MARK := "user://boot.txt"
 var booted := false
 var crashed_at := ""         # stage reached by a previous run that never finished starting
 var _alive_frames := 0
+var net: Net
+var coop: Coop                # set while playing over the network
+static var notice := ""       # message for the next menu (e.g. connection lost)
+var _lan_screen := ""         # "", choose, host, search, ip, connecting, joined
+var _hosts := {}              # ip -> players, filled by the search
+var _escape_sent := false
+var _runner: Node
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -50,6 +57,15 @@ func _ready() -> void:
 		if previous != "" and previous != "ok":
 			crashed_at = previous
 			quality = PERF
+	net = Net.fetch(get_tree())
+	if net == null:
+		net = Net.new()
+		net.name = "Net"
+		get_tree().root.add_child.call_deferred(net)
+	net.lobby_changed.connect(_on_lobby_changed)
+	net.host_found.connect(_on_host_found)
+	net.match_starting.connect(_on_match_starting)
+	net.ended.connect(_on_net_ended)
 	var loading := _loading_screen()
 	_mark("loading")
 	# let the loading text reach the screen before the heavy work starts
@@ -84,17 +100,25 @@ func _ready() -> void:
 	loading.queue_free()
 	booted = true
 	_mark("first 3D frames")
-	if skip_menu:
+	if net.active and net.in_match:
+		_start_wait()
+	elif skip_menu:
 		skip_menu = false
 		start()
 	else:
 		show_menu()
+	# test scripts live under the root so they keep running across level reloads
+	_runner = get_tree().root.get_node_or_null("TestRunner")
+	if _runner:
+		_runner.set("game", self)
+		return
 	for a in args:
 		if a.begins_with("--run="):
 			var script: GDScript = load("res://tests/%s.gd" % a.trim_prefix("--run="))
-			var node: Node = script.new()
-			node.set("game", self)
-			add_child(node)
+			_runner = script.new()
+			_runner.name = "TestRunner"
+			_runner.set("game", self)
+			get_tree().root.add_child(_runner)
 
 ## Picks a starting preset from the graphics chip. The player can change it in the menu.
 static func default_quality(gpu: String, mobile: bool) -> int:
@@ -269,6 +293,7 @@ func _settings_buttons(refresh: Callable) -> Array:
 
 func show_menu() -> void:
 	state = "menu"
+	_lan_screen = ""
 	hud.in_game.visible = false
 	hud.touch.visible = false
 	player.position = Vector3(0.25, 0.02, 1.1)
@@ -280,15 +305,218 @@ func show_menu() -> void:
 		player.position = Vector3(0, 0.02, 6.6)
 		player.yaw = 0.0
 		player.pitch = -0.05
-		start()]]
-	buttons.append_array(_settings_buttons(show_menu))
+		start()],
+		["لعب جماعي LAN", show_lan],
+		["الإعدادات", func() -> void: show_settings(show_menu)]]
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		buttons.append(["خروج", func() -> void: get_tree().quit()])
 	var subtitle := "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس"
 	if crashed_at != "":
 		subtitle = "توقفت اللعبة في المرة السابقة عند: %s\nشُغّلت الآن بأخف رسوم" % crashed_at
+	if notice != "":
+		subtitle = notice
+		notice = ""
 	hud.show_screen("المناوبة الأخيرة", subtitle, buttons, 0.34)
 	hud.footer(device_line())
+
+func show_settings(back: Callable) -> void:
+	var buttons := _settings_buttons(show_settings.bind(back))
+	buttons.append(["رجوع", back])
+	hud.show_screen("الإعدادات", "اضغط على أي خيار لتغييره", buttons, 0.72)
+
+# ------------------------------------------------------------------ LAN rooms
+
+func show_lan(message := "") -> void:
+	net.leave()
+	_lan_screen = "choose"
+	var text := "العبوا معاً (حتى 4 لاعبين) على شبكة Wi-Fi نفسها\nأو على نقطة اتصال أحد الهواتف"
+	if message != "":
+		text = message
+	hud.show_screen("لعب جماعي LAN", text, [["إنشاء غرفة", _host_room], ["الانضمام إلى غرفة", _search_rooms], ["رجوع", show_menu]], 0.72)
+
+func _host_room() -> void:
+	_lan_screen = "host"
+	if not net.host():
+		show_lan("تعذر إنشاء الغرفة. أغلق أي نسخة أخرى من اللعبة وحاول مجدداً")
+		return
+	_host_screen()
+
+func _host_screen() -> void:
+	var ips := Net.local_ips()
+	var address := "\u2066" + "  ,  ".join(ips) + "\u2069" if not ips.is_empty() else "لا يوجد اتصال بشبكة محلية"
+	hud.show_screen("غرفتك جاهزة", "عنوان الغرفة: %s\nاللاعبون: %d من %d" % [address, net.players.size(), Net.MAX_PLAYERS],
+		[["ابدأ مع الجميع" if net.players.size() > 1 else "ابدأ وحدك", net.start_match], ["إلغاء الغرفة", show_lan]], 0.72)
+
+func _search_rooms() -> void:
+	net.leave()
+	_lan_screen = "search"
+	_hosts = {}
+	net.start_search()
+	_search_screen()
+
+func _search_screen() -> void:
+	var buttons: Array = []
+	for ip in _hosts.keys().slice(0, 3):
+		buttons.append(["انضم: \u2066%s\u2069  (%d/4)" % [ip, _hosts[ip]], _join_room.bind(ip)])
+	buttons.append(["كتابة العنوان يدوياً", _ip_screen])
+	buttons.append(["رجوع", show_lan])
+	hud.show_screen("البحث عن غرفة", "جارٍ البحث على الشبكة..." if _hosts.is_empty() else "اختر الغرفة", buttons, 0.72)
+
+func _ip_screen() -> void:
+	_lan_screen = "ip"
+	net.stop_search()
+	var mine := Net.local_ips()
+	var field := hud.ip_field(mine[0].substr(0, mine[0].rfind(".") + 1) if not mine.is_empty() else "192.168.")
+	var connect_to := func() -> void: _join_room(field.text.strip_edges())
+	field.text_submitted.connect(func(_t: String) -> void: connect_to.call())
+	hud.show_screen("عنوان الغرفة", "اكتب العنوان الظاهر على جهاز صاحب الغرفة", [["اتصال", connect_to], ["رجوع", _search_rooms]], 0.82, Hud.GOLD, field)
+
+func _join_room(ip: String) -> void:
+	if not net.join(ip):
+		show_lan("العنوان غير صحيح")
+		return
+	_lan_screen = "connecting"
+	hud.show_screen("جارٍ الاتصال...", "\u2066%s\u2069" % ip, [["إلغاء", show_lan]], 0.72)
+	get_tree().create_timer(8.0).timeout.connect(func() -> void:
+		if _lan_screen == "connecting" and net.players.is_empty():
+			show_lan("لم يتم العثور على غرفة في هذا العنوان"))
+
+func _on_host_found(ip: String, count: int) -> void:
+	if _lan_screen != "search" or ip == "127.0.0.1" and _hosts.size() > 0:
+		return
+	if ip != "127.0.0.1":
+		_hosts.erase("127.0.0.1")
+	if _hosts.get(ip, -1) != count:
+		_hosts[ip] = count
+		_search_screen()
+
+func _on_lobby_changed() -> void:
+	if state != "menu":
+		return
+	if _lan_screen == "host":
+		_host_screen()
+	elif _lan_screen in ["connecting", "joined"] and net.players.has(net.my_id()):
+		_lan_screen = "joined"
+		hud.show_screen("تم الانضمام", "أنت اللاعب %d  ·  اللاعبون: %d من 4\nبانتظار أن يبدأ صاحب الغرفة..." % [net.my_number(), net.players.size()],
+			[["مغادرة الغرفة", show_lan]], 0.72)
+
+func _on_match_starting() -> void:
+	if coop:
+		coop.running = false
+	get_tree().paused = false
+	skip_menu = false
+	get_tree().reload_current_scene.call_deferred()
+
+func _on_net_ended(reason: String) -> void:
+	if coop:
+		notice = reason
+		leave_coop()
+	elif state == "menu":
+		show_lan(reason)
+
+func leave_coop() -> void:
+	if coop:
+		coop.running = false
+	net.leave()
+	get_tree().paused = false
+	skip_menu = false
+	get_tree().reload_current_scene.call_deferred()
+
+# ------------------------------------------------------------------ co-op match
+
+## The level is built; wait here until every device has built its own.
+func _start_wait() -> void:
+	state = "wait"
+	hud.in_game.visible = false
+	hud.touch.visible = false
+	hud.show_screen("لحظة...", "بانتظار بقية اللاعبين", [["مغادرة", leave_coop]], 0.85)
+	coop = Coop.new()
+	add_child(coop)
+	# everybody brings a torch, so there is none to find
+	for id in level.pickups.keys():
+		if level.pickups[id].kind == "flashlight":
+			level.remove_pickup(id)
+	if not net.is_host:
+		monster.set_physics_process(false)    # the host drives the hunter
+	coop.setup(self, net)
+
+func start_coop(spawn: Vector3) -> void:
+	player.position = spawn
+	player.yaw = 0.0
+	player.pitch = -0.05
+	player.give_torch()
+	start()
+	hud.say("تعاونوا: ابحثوا عن 3 فيوزات. من يسقط ينقذه زميله.", 7.0)
+
+## Who the hunter can go after.
+func targets() -> Array:
+	return coop.prey() if coop else [player]
+
+func tell_others(kind: String, args: Array) -> void:
+	if coop:
+		net.to_clients(kind, args)
+
+func door_used(door: Door) -> void:
+	if coop == null or net.is_host:
+		monster.hear(door.center(), 6.0)
+	if coop:
+		net.to_host("door", [level.doors.find(door), door.is_open, false])
+
+func report_hid(locker: Node3D) -> void:
+	if coop:
+		net.to_host("hid", [level.lockers.find(locker)])
+	else:
+		monster.player_hid(player, locker)
+
+## Fell in co-op: lie on the floor until a friend helps.
+func _go_down() -> void:
+	player.downed = true
+	player.frozen = false
+	player.torch_enabled = false
+	player.pitch = 0.25
+	player.cam.fov = 72.0
+	monster.model.staring = false
+	state = "play"
+	hud.in_game.visible = true
+	hud.touch.visible = use_touch
+	capture_mouse()
+	hud.fade.color = Color(0, 0, 0, 1)
+	create_tween().tween_property(hud.fade, "color:a", 0.0, 1.5)
+	hud.say("سقطت! انتظر حتى ينقذك أحد زملائك", 600.0)
+	net.to_host("down")
+
+func revived() -> void:
+	if not player.downed:
+		return
+	player.downed = false
+	player.immune_time = 4.0
+	player.torch_enabled = true
+	player.battery = maxf(player.battery, 0.5)
+	audio.play("pickup", -4.0)
+	hud.say("أنقذك زميلك. انهض!", 3.0)
+
+func coop_end(won_game: bool) -> void:
+	if state in ["won", "over"]:
+		return
+	state = "won" if won_game else "over"
+	coop.running = false
+	monster.stop_hunting()
+	player.frozen = true
+	hud.drop_note()
+	hud.touch.visible = false
+	hud.in_game.visible = false
+	release_mouse()
+	_end_screen(won_game)
+
+func _end_screen(won_game: bool) -> void:
+	var buttons: Array = []
+	var text := "خرج أحدكم إلى الليل ونجا الفريق." if won_game else "سقط الجميع."
+	if net.is_host:
+		buttons.append(["العب من جديد", net.start_match])
+	else:
+		text += "\nصاحب الغرفة يستطيع بدء جولة جديدة"
+	buttons.append(["مغادرة الغرفة", leave_coop])
+	hud.show_screen("نجوتم" if won_game else "انتهت الجولة", text, buttons, 0.86, Hud.GOLD if won_game else Color(0.75, 0.08, 0.05))
 
 func start() -> void:
 	hud.close_screen()
@@ -312,15 +540,22 @@ func pause() -> void:
 		return
 	state = "pause"
 	hud.touch.reset()
-	get_tree().paused = true
+	get_tree().paused = coop == null    # a network game keeps running for the others
 	release_mouse()
 	_pause_screen()
 
 func _pause_screen() -> void:
-	var buttons: Array = [["متابعة", resume]]
-	buttons.append_array(_settings_buttons(_pause_screen))
-	buttons.append(["إعادة من البداية", restart])
-	hud.show_screen("استراحة", "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة، والأيمن للنظر", buttons, 0.72)
+	var buttons: Array = [["متابعة", resume], ["الإعدادات", func() -> void: show_settings(_pause_screen)]]
+	if coop == null:
+		buttons.append(["إعادة من البداية", restart])
+	else:
+		if net.is_host:
+			buttons.append(["إعادة الجولة للجميع", net.start_match])
+		buttons.append(["مغادرة الغرفة", leave_coop])
+	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة، والأيمن للنظر"
+	if coop:
+		help += "\nانتبه: اللعبة لا تتوقف في اللعب الجماعي"
+	hud.show_screen("استراحة", help, buttons, 0.72)
 
 func resume() -> void:
 	get_tree().paused = false
@@ -371,30 +606,49 @@ func _notification(what: int) -> void:
 			pause()
 
 func emit_noise(pos: Vector3, radius: float) -> void:
-	if monster:
+	if coop and not net.is_host:
+		net.to_host("noise", [pos, radius])
+	elif monster:
 		monster.hear(pos, radius)
 
 # ------------------------------------------------------------------ objectives
 
-func collect(kind: String) -> void:
-	audio.play("pickup", -5.0)
+func take_pickup(id: int) -> void:
+	if coop:
+		net.to_host("pickup", [id])      # the host decides who got it
+	else:
+		apply_pickup(id, 1, true)
+
+func apply_pickup(id: int, by: int, mine: bool) -> void:
+	var kind := level.remove_pickup(id)
+	if kind == "":
+		return
+	if mine or kind == "fuse":
+		audio.play("pickup", -5.0)
+	var hunting := coop == null or net.is_host
 	match kind:
 		"flashlight":
 			player.give_torch()
 			hud.say("المصباح اليدوي. " + ("زر «ضوء» لتشغيله وإطفائه." if use_touch else "اضغط F لتشغيله وإطفائه."), 5.0)
 		"battery":
-			player.battery = minf(player.battery + 0.45, 1.0)
-			hud.say("بطارية جديدة للمصباح", 2.5)
+			if mine:
+				player.battery = minf(player.battery + 0.45, 1.0)
+				hud.say("بطارية جديدة للمصباح", 2.5)
 		"fuse":
 			carried += 1
 			found += 1
-			hud.say("فيوز (%d من 3)" % found, 3.0)
+			if not player.downed:
+				hud.say(("فيوز (%d من 3)" if mine else "وجد زميلك فيوزاً (%d من 3)") % found, 3.0)
 			if found == 1:
 				get_tree().create_timer(1.6, false).timeout.connect(func() -> void:
-					monster.activate()
-					hud.say("...لست وحدك هنا", 4.0))
-			else:
-				emit_noise(player.global_position, 18.0)
+					if hunting:
+						monster.activate()
+					if not player.downed:
+						hud.say("...لست وحدك هنا" if coop == null else "...لستم وحدكم هنا", 4.0))
+			elif hunting:
+				var picker: Node3D = player if mine else coop.survivors.get(by)
+				if picker:
+					emit_noise(picker.global_position, 18.0)
 	_update_objective()
 
 func panel_prompt() -> String:
@@ -411,19 +665,29 @@ func use_panel() -> void:
 		audio.play("click", -4.0, 0.6)
 		hud.say("اللوحة فارغة. ابحث عن الفيوزات.", 3.0)
 		return
-	while carried > 0:
+	if coop:
+		net.to_host("panel")
+	else:
+		apply_panel(installed + carried)
+
+func apply_panel(total: int) -> void:
+	total = mini(total, 3)
+	if total <= installed:
+		return
+	while installed < total:
 		level.panel_fuses[installed].visible = true
 		level.panel_slots[installed].emission = Color(0.1, 1.0, 0.25)
 		installed += 1
-		carried -= 1
+	carried = maxi(found - installed, 0)
 	audio.play("clang", -6.0, 1.6)
-	if installed >= 3:
+	if installed >= 3 and not level.powered:
 		level.set_powered()
 		audio.play("power", -2.0)
-		monster.enraged = true
-		monster.activate()
-		emit_noise(player.global_position, 60.0)
-		hud.say("عادت الكهرباء! باب الخروج مفتوح الآن... اهرب!", 5.0)
+		if coop == null or net.is_host:
+			monster.enraged = true
+			monster.activate()
+			monster.hear(level.panel_fuses[0].global_position, 60.0)
+		hud.say("عادت الكهرباء! باب الخروج مفتوح الآن... اهربوا!" if coop else "عادت الكهرباء! باب الخروج مفتوح الآن... اهرب!", 5.0)
 	_update_objective()
 
 func _update_objective() -> void:
@@ -461,17 +725,24 @@ func _process(delta: float) -> void:
 			danger *= 0.7
 	_danger = move_toward(_danger, danger, delta * 0.8)
 	post.set_shader_parameter("danger", 0.85 if state == "caught" else _danger)
+	if coop and coop.running and net.is_host:
+		_script_events(delta)
 	if state == "play":
 		audio.heartbeat(_danger, delta)
-		_script_events(delta)
-		if player.global_position.z < -30.7:
-			win()
+		if coop == null:
+			_script_events(delta)
+		if player.global_position.z < -30.7 and not player.downed:
+			if coop == null:
+				win()
+			elif not _escape_sent:
+				_escape_sent = true
+				net.to_host("escaped")
 	elif state == "caught":
 		_catch_scene(delta)
 
 func _script_events(delta: float) -> void:
 	var p := player.global_position
-	if not _glimpsed and found == 0 and player.has_torch and p.z < -5.0 and absf(p.x) < 1.6:
+	if coop == null and not _glimpsed and found == 0 and player.has_torch and p.z < -5.0 and absf(p.x) < 1.6:
 		_glimpsed = true
 		monster.glimpse(Vector3(-4.0, 0, -16.5), Vector3(7.0, 0, -16.5))
 		audio.play("sting", -13.0, 0.7)
@@ -482,6 +753,12 @@ func _script_events(delta: float) -> void:
 			monster.activate()
 
 func caught() -> void:
+	if state in ["caught", "over", "won"] or player.downed:
+		return
+	if coop:
+		get_tree().paused = false
+		hud.close_screen()
+		hud.drop_note()
 	state = "caught"
 	_catch_t = 0.0
 	player.frozen = true
@@ -518,7 +795,9 @@ func _catch_scene(delta: float) -> void:
 		lerp_angle(cam.global_rotation.y, atan2(-d.x, -d.z), k), sin(_catch_t * 47.0) * 0.035)
 	cam.fov = lerpf(cam.fov, 58.0, minf(delta * 3.0, 1.0))
 	player.torch.visible = player.has_torch and fmod(_catch_t * 11.0, 1.0) > 0.18
-	if _catch_t > 1.7:
+	if _catch_t > 1.7 and coop:
+		_go_down()
+	elif _catch_t > 1.7:
 		state = "over"
 		hud.fade.color = Color(0, 0, 0, 1)
 		release_mouse()
