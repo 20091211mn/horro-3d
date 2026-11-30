@@ -184,7 +184,7 @@ jobs:
       # (Godot's template only ships an x86_64 library for the simulator.)
       - name: Launch in the iPhone simulator
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           xcodebuild -project build/ios/NightShift.xcodeproj -scheme NightShift -configuration Debug \
@@ -195,19 +195,21 @@ jobs:
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
-          xcrun simctl launch --console-pty "$device" com.horro3d.nightshift > run.log 2>&1 &
-          # on iOS the game's messages go to the system log, not to the terminal
-          gamelog() { xcrun simctl spawn "$device" log show --last 10m --style compact --predicate 'process == "NightShift"' 2>/dev/null | grep -E "boot: |update check|SCRIPT ERROR|USER ERROR|ERROR:" || true; }
-          for i in $(seq 1 24); do      # a few minutes: the simulator draws in software
-            if gamelog | grep -q "boot: ok"; then break; fi
+          xcrun simctl launch "$device" com.horro3d.nightshift
+          # the game keeps the start-up stage it has reached in a small file ("ok" = drawing frames)
+          data=$(xcrun simctl get_app_container "$device" com.horro3d.nightshift data)
+          stage() { find "$data" -name boot.txt -exec cat {} + 2>/dev/null || true; }
+          last=""
+          for i in $(seq 1 48); do      # up to eight minutes: the simulator draws in software
+            now=$(stage)
+            if [ "$now" != "$last" ]; then echo "SIMULATOR stage after $((i * 10 - 10))s: $now"; last="$now"; fi
+            if [ "$now" = "ok" ]; then break; fi
             sleep 10
           done
-          gamelog | tail -30 | tee gamelog.txt
-          if grep -q "boot: ok" gamelog.txt || gamelog | grep -q "boot: ok"; then echo "SIMULATOR: the game started and is drawing"; else echo "SIMULATOR: never finished starting"; fi
+          if [ "$(stage)" = "ok" ]; then echo "SIMULATOR: the game started and is drawing"; else echo "SIMULATOR: never finished starting (reached: $(stage))"; fi
           mkdir -p sim-shots
           xcrun simctl io "$device" screenshot sim-shots/iphone.png
-          cp run.log sim-shots/run.log || true
-          cat run.log | tail -40
+          stage > sim-shots/stage.txt
           xcrun simctl spawn "$device" launchctl list | grep -i nightshift && echo "STILL RUNNING" | tee sim-shots/alive.txt
 
       - uses: actions/upload-artifact@v4
