@@ -422,6 +422,8 @@ func show_updates(back: Callable) -> void:
 	_update_view = hud.screen
 
 func _on_update_changed() -> void:
+	if not test_mode:
+		print("update check: ", ["idle", "checking", "up to date", "newer build available", "failed"][updater.status])
 	if updater.status in [Updater.CURRENT, Updater.AVAILABLE, Updater.FAILED]:
 		_known = {"status": updater.status, "latest": updater.latest}
 	if not booted:

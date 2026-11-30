@@ -196,11 +196,14 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           xcrun simctl launch --console-pty "$device" com.horro3d.nightshift > run.log 2>&1 &
-          for i in $(seq 1 48); do      # up to four minutes: the simulator draws in software
-            if grep -q "boot: ok" run.log; then break; fi
-            sleep 5
+          # on iOS the game's messages go to the system log, not to the terminal
+          gamelog() { xcrun simctl spawn "$device" log show --last 10m --style compact --predicate 'process == "NightShift"' 2>/dev/null | grep -E "boot: |update check|SCRIPT ERROR|USER ERROR|ERROR:" || true; }
+          for i in $(seq 1 24); do      # a few minutes: the simulator draws in software
+            if gamelog | grep -q "boot: ok"; then break; fi
+            sleep 10
           done
-          if grep -q "boot: ok" run.log; then echo "SIMULATOR: the game started and is drawing"; else echo "SIMULATOR: never finished starting"; fi
+          gamelog | tail -30 | tee gamelog.txt
+          if grep -q "boot: ok" gamelog.txt || gamelog | grep -q "boot: ok"; then echo "SIMULATOR: the game started and is drawing"; else echo "SIMULATOR: never finished starting"; fi
           mkdir -p sim-shots
           xcrun simctl io "$device" screenshot sim-shots/iphone.png
           cp run.log sim-shots/run.log || true
@@ -252,3 +255,26 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest out/* \
             --target "$GITHUB_SHA" --title "أحدث نسخة (بناء $GITHUB_RUN_NUMBER)" --notes "بُنيت تلقائياً من الفرع main."
+
+  live-update:
+    # after publishing, the game itself looks for the new release over the real internet
+    needs: release
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The game finds the published release
+        run: |
+          set -euo pipefail
+          here="$PWD"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o godot.zip "$RELEASES/$GODOT_VERSION-stable/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          cd "$here"
+          godot="$RUNNER_TEMP/Godot_v$GODOT_VERSION-stable_linux.x86_64"
+          "$godot" --headless --path . --import > /dev/null
+          set -o pipefail
+          timeout 200 "$godot" --headless --path . -- --run=live_update --build="$GITHUB_RUN_NUMBER" | tee live.log
+          grep -q "RESULT: 0 failure" live.log
