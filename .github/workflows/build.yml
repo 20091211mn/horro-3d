@@ -196,7 +196,11 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           xcrun simctl launch --console-pty "$device" com.horro3d.nightshift > run.log 2>&1 &
-          sleep 90
+          for i in $(seq 1 48); do      # up to four minutes: the simulator draws in software
+            if grep -q "boot: ok" run.log; then break; fi
+            sleep 5
+          done
+          if grep -q "boot: ok" run.log; then echo "SIMULATOR: the game started and is drawing"; else echo "SIMULATOR: never finished starting"; fi
           mkdir -p sim-shots
           xcrun simctl io "$device" screenshot sim-shots/iphone.png
           cp run.log sim-shots/run.log || true

@@ -160,6 +160,7 @@ static func default_quality(gpu: String, mobile: bool) -> int:
 func _mark(stage: String) -> void:
 	if test_mode:
 		return
+	print("boot: ", stage)      # shows up in the device log when something goes wrong
 	var f := FileAccess.open(BOOT_MARK, FileAccess.WRITE)
 	if f:
 		f.store_string(stage)
