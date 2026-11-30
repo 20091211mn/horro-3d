@@ -183,6 +183,7 @@ jobs:
       # Best effort: start the game in Apple's simulator and photograph it.
       # (Godot's template only ships an x86_64 library for the simulator.)
       - name: Launch in the iPhone simulator
+        if: startsWith(github.ref, 'refs/heads/ios/')    # slow, so only on the trial branches
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -213,7 +214,7 @@ jobs:
           xcrun simctl spawn "$device" launchctl list | grep -i nightshift && echo "STILL RUNNING" | tee sim-shots/alive.txt
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && startsWith(github.ref, 'refs/heads/ios/') }}
         with:
           name: ios-simulator
           path: sim-shots
