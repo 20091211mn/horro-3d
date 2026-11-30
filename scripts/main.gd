@@ -47,6 +47,8 @@ var difficulty := Rules.NORMAL      # chosen in the menu (a network game uses th
 var round_level := Rules.NORMAL     # the difficulty of the round being played
 var rules: Dictionary = Rules.level(Rules.NORMAL)
 var vibrate := true
+const BUTTON_LOOKS := [["خافتة", 0.7], ["عادية", 1.0], ["واضحة", 1.35]]
+var button_look := 1                # how strongly the touch controls are drawn
 var best := {}                      # difficulty -> fastest escape in seconds
 var run_time := 0.0
 var stats := {"chases": 0, "hides": 0, "thrown": 0}
@@ -65,7 +67,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var args := OS.get_cmdline_user_args()
 	test_mode = not args.is_empty()
-	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
+	use_touch = wants_touch(DisplayServer.is_touchscreen_available(), OS.has_feature("mobile"), args)
 	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
 	_load_settings()
 	_set_level(difficulty)
@@ -286,6 +288,7 @@ func _load_settings() -> void:
 		quality = clampi(c.get_value("game", "preset", quality), PERF, HIGH)
 		show_fps = c.get_value("game", "fps", show_fps)
 		vibrate = c.get_value("game", "vibrate", vibrate)
+		button_look = clampi(c.get_value("game", "buttons", button_look), 0, BUTTON_LOOKS.size() - 1)
 		auto_update = c.get_value("game", "auto_update", auto_update)
 		difficulty = clampi(c.get_value("game", "difficulty", difficulty), Rules.EASY, Rules.NIGHTMARE)
 		for i in Rules.NAMES.size():
@@ -299,6 +302,7 @@ func _save_settings() -> void:
 		return       # automated runs never touch the player's own settings
 	var c := ConfigFile.new()
 	c.set_value("game", "vibrate", vibrate)
+	c.set_value("game", "buttons", button_look)
 	c.set_value("game", "auto_update", auto_update)
 	c.set_value("game", "difficulty", difficulty)
 	for i in best:
@@ -351,12 +355,29 @@ func _settings_buttons(refresh: Callable) -> Array:
 			_save_settings()
 			refresh.call()]]
 	if use_touch:
+		list.append(["وضوح الأزرار: " + str(BUTTON_LOOKS[button_look][0]), func() -> void:
+			button_look = (button_look + 1) % BUTTON_LOOKS.size()
+			_save_settings()
+			refresh.call()])
 		list.append(["الاهتزاز: " + ("يعمل" if vibrate else "متوقف"), func() -> void:
 			vibrate = not vibrate
 			_save_settings()
 			buzz(60)
 			refresh.call()])
 	return list
+
+## A phone always gets the on-screen controls, whatever it answers about its screen.
+static func wants_touch(touchscreen: bool, mobile: bool, args: PackedStringArray) -> bool:
+	return touchscreen or mobile or "--touch" in args
+
+## Any finger on the glass proves there is a touch screen: switch the controls on at once.
+func _input(event: InputEvent) -> void:
+	if use_touch or not event is InputEventScreenTouch:
+		return
+	use_touch = true
+	release_mouse()
+	if hud and state == "play":
+		hud.touch.visible = true
 
 func show_menu() -> void:
 	state = "menu"

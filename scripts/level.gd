@@ -86,13 +86,25 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 			Build.box(self, size, pos, m, Vector3.ZERO, 0.004)
 		var full := Vector3(length, height, T) if along_x else Vector3(T, height, length)
 		solid(full, Vector3(mid, y, at) if along_x else Vector3(at, y, mid), 0)
-	for o in openings:     # wooden door frames
-		var w := Mats.pbr("wood", 1.2, 0.0, Color(0.55, 0.5, 0.45))
-		for s in [-0.66, 0.66]:
-			var p := Vector3(o + s, 1.18, at) if along_x else Vector3(at, 1.18, o + s)
-			Build.box(self, Vector3(0.06, 2.36, T + 0.05) if along_x else Vector3(T + 0.05, 2.36, 0.06), p, w)
-		var top := Vector3(o, 2.38, at) if along_x else Vector3(at, 2.38, o)
-		Build.box(self, Vector3(1.38, 0.07, T + 0.05) if along_x else Vector3(T + 0.05, 0.07, 1.38), top, w)
+	for o in openings:
+		_door_frame(along_x, at, o)
+
+## Jambs, a head piece that closes the gap above the door, and moulded casing on both faces.
+func _door_frame(along_x: bool, at: float, o: float) -> void:
+	var jamb := DoorModel.trim_material()
+	var place := func(along: float, y: float, across: float) -> Vector3:
+		return Vector3(o + along, y, at + across) if along_x else Vector3(at + across, y, o + along)
+	var shaped := func(along: float, height: float, depth: float) -> Vector3:
+		return Vector3(along, height, depth) if along_x else Vector3(depth, height, along)
+	for s in [-0.655, 0.655]:
+		Build.box(self, shaped.call(0.055, 2.36, T + 0.012), place.call(s, 1.18, 0.0), jamb, Vector3.ZERO, 0.006)
+	Build.box(self, shaped.call(1.31, 0.052, T + 0.012), place.call(0.0, 2.336, 0.0), jamb, Vector3.ZERO, 0.006)
+	for face in [-1.0, 1.0]:
+		var out: float = face * (T * 0.5 + 0.012)
+		for s in [-0.715, 0.715]:
+			Build.box(self, shaped.call(0.09, 2.4, 0.024), place.call(s, 1.2, out), jamb, Vector3.ZERO, 0.009)
+			Build.box(self, shaped.call(0.03, 2.4, 0.014), place.call(s, 1.2, out + face * 0.016), jamb, Vector3.ZERO, 0.006)
+		Build.box(self, shaped.call(1.54, 0.1, 0.028), place.call(0.0, 2.41, out), jamb, Vector3.ZERO, 0.009)
 
 ## Floor / ceiling split in pieces: the mobile renderer only allows a few lights per mesh.
 func _slab(area: Rect2, y: float, mat: Material) -> void:

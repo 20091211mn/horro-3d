@@ -216,7 +216,8 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		center.anchor_bottom = 0.62     # stay above the phone keyboard
 	var v := VBoxContainer.new()
 	var crowded := buttons.size() > 5
-	v.add_theme_constant_override("separation", 5 if crowded else 10)
+	var packed := buttons.size() > 7
+	v.add_theme_constant_override("separation", 2 if packed else (5 if crowded else 10))
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_child(v)
 	var t := Label.new()
@@ -246,7 +247,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != "الإعدادات")
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if crowded:
-			b.custom_minimum_size.y = 52
+			b.custom_minimum_size.y = 48 if packed else 52
 	root.move_child(fade, -1)
 
 ## Small grey line at the bottom of the current screen.

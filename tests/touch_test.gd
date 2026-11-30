@@ -124,5 +124,82 @@ func _run() -> void:
 	if go:
 		await tap(go.get_global_rect().get_center())
 	check(game.state == "play", "resume works")
+	await doors(p)
+	await phone_that_denies_its_screen()
 	print("RESULT: %d failure(s)" % fails)
 	get_tree().quit(1 if fails else 0)
+
+## Every door must be easy to open and shut from the doorway, and must never trap anyone.
+func doors(p: Player) -> void:
+	game.monster.set_physics_process(false)
+	game.scares.set_process(false)
+	game.scares.set_physics_process(false)
+	for d in game.level.doors:
+		d.set_open(false, true)
+	await tick(70)
+	var door: Door = game.level.doors[0]
+	p.global_position = Vector3(0.0, 0.02, 3.2)
+	p.face(Vector3(0.0, 1.5, 2.0))
+	await tick(6)
+	check(p.target == door.leaf, "a closed door is picked from in front of it")
+	await tap(game.hud.touch._buttons()["use"][0])
+	await tick(110)
+	check(door.is_open, "the hand opens it")
+	check(p.target == door.leaf, "looking through the open doorway still offers the door")
+	await tap(game.hud.touch._buttons()["use"][0])
+	await tick(110)
+	check(not door.is_open, "and the same hand shuts it")
+	check(door.leaf.collision_layer == 5, "a shut door is solid again")
+	p.face(Vector3(0.0, 1.5, 6.0))
+	await tick(6)
+	check(p.target != door.leaf, "turning your back on a door does not offer it")
+
+	door.set_open(true, true)
+	await tick(70)
+	p.global_position = Vector3(0.0, 0.02, 2.0)
+	var stood := p.global_position
+	door.set_open(false, true)
+	await tick(70)
+	check(Vector2(p.global_position.x - stood.x, p.global_position.z - stood.z).length() < 0.05, "a closing door does not shove the player")
+	check(door.leaf.collision_layer == 4, "it stays passable while someone is in its way")
+	p.global_position = Vector3(0.0, 0.02, 3.4)
+	await tick(6)
+	check(door.leaf.collision_layer == 5, "and turns solid once they step away")
+
+	var good := 0
+	var total := 0
+	var missed: Array[String] = []
+	for i in game.level.doors.size():
+		var d: Door = game.level.doors[i]
+		if d.locked:
+			continue
+		for other in game.level.doors:
+			other.set_open(other == d, true)
+		await tick(70)
+		var shut_basis := Basis(Vector3.UP, d.global_rotation.y)
+		var middle: Vector3 = d.center()
+		for side in [-1.0, 1.0]:
+			var at: Vector3 = middle + shut_basis.z * side * 1.15
+			at.y = 0.02
+			p.global_position = at
+			p.face(Vector3(middle.x, 1.4, middle.z))
+			await tick(6)
+			total += 1
+			if p.target == d.leaf:
+				good += 1
+			else:
+				missed.append("door %d side %d -> %s" % [i, int(side), p.target.get_prompt() if p.target else "nothing"])
+	check(good == total, "open doors can be shut from both sides (%d/%d) %s" % [good, total, ", ".join(missed)])
+	for d in game.level.doors:
+		d.set_open(false, true)
+	await tick(70)
+
+## Some phones may answer that they have no touch screen: the controls must appear anyway.
+func phone_that_denies_its_screen() -> void:
+	var nothing := PackedStringArray()
+	check(game.wants_touch(false, true, nothing), "a phone gets touch controls whatever it reports")
+	check(not game.wants_touch(false, false, nothing), "a computer without touch does not")
+	game.use_touch = false
+	game.hud.touch.visible = false
+	await tap(Vector2(500, 300))
+	check(game.use_touch and game.hud.touch.visible, "the first finger on the screen brings the controls back")

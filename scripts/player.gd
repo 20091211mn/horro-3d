@@ -279,3 +279,43 @@ func _update_target() -> void:
 		if dot > best and d.length() < 1.9:
 			best = dot
 			target = it
+	if target == null:
+		target = _door_nearby()
+
+## Nobody should have to hunt for the door itself: standing at a doorway (or by the open
+## leaf) and facing roughly that way is enough to open or close it.
+func _door_nearby() -> Interactable:
+	if game.level == null:
+		return null
+	var ahead := -cam.global_basis.z
+	ahead.y = 0.0
+	if ahead.length() < 0.35:       # looking at the floor or the ceiling
+		return null
+	ahead = ahead.normalized()
+	var found: Interactable = null
+	var best := -10.0
+	var space := get_world_3d().direct_space_state
+	for door in game.level.doors:
+		var points: Array = [door.center()]
+		if door.is_open:
+			points.append(door.leaf.global_position)
+		for point in points:
+			var flat: Vector3 = point - global_position
+			flat.y = 0.0
+			var dist := flat.length()
+			if dist > 1.9:
+				continue
+			var facing := ahead.dot(flat / dist) if dist > 0.05 else 1.0
+			if facing < (0.57 if dist > 0.8 else -0.25):
+				continue
+			var score := facing - dist * 0.25
+			if score <= best:
+				continue
+			# not through a wall
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, Vector3(point.x, 1.3, point.z), 1, [door.leaf.get_rid()])
+			var hit := space.intersect_ray(q)
+			if not hit.is_empty() and hit.position.distance_to(q.to) > 0.3:
+				continue
+			best = score
+			found = door.leaf
+	return found

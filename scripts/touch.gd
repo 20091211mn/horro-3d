@@ -15,6 +15,7 @@ const TORCH_WIDTH := 150.0
 var _torch_icon: Texture2D
 var _hand_icon: Texture2D
 var _bottle_icon: Texture2D
+var _strength := 1.0
 var _hand_at := Vector2.ZERO
 var _hand_alpha := 0.0
 var _tap := {}                # finger -> where and when it touched the hand
@@ -62,6 +63,8 @@ func _hand_spot() -> Vector2:
 	if me.hidden or me.target == null:
 		return Vector2(s.x * 0.5, s.y * 0.72)
 	var at := me.target.global_position
+	if me.target.has_meta("door"):
+		at = (me.target.get_meta("door") as Door).hand_point()
 	var middle := s * 0.5
 	if me.cam.is_position_behind(at):
 		return middle
@@ -149,23 +152,36 @@ func _draw() -> void:
 	var buttons := _buttons()
 	if stick_id >= 0 and not game.player.downed:
 		_draw_stick()
+	_strength = float(game.BUTTON_LOOKS[game.button_look][1])
 	if buttons.has("torch"):
 		_draw_torch(buttons["torch"][0])
 	if buttons.has("bottle"):
 		_draw_bottle(buttons["bottle"][0])
 	if _hand_alpha > 0.0:
-		var size := Vector2(52, 52.0 * _hand_icon.get_height() / _hand_icon.get_width())
-		draw_texture_rect(_hand_icon, Rect2(_hand_at - size * 0.5, size), false, Color(1, 1, 1, _hand_alpha * 0.92))
+		var size := Vector2(66, 66.0 * _hand_icon.get_height() / _hand_icon.get_width())
+		_soft_disc(_hand_at, 54.0, 0.42 * _hand_alpha)      # so it reads against pale walls too
+		draw_texture_rect(_hand_icon, Rect2(_hand_at - size * 0.5, size), false, Color(1, 1, 1, _hand_alpha))
 	var at: Vector2 = buttons["pause"][0]
-	for x in [-9.0, 4.0]:
-		draw_rect(Rect2(at + Vector2(x - 1, -14), Vector2(7, 28)), Color(0, 0, 0, 0.22))
-		draw_rect(Rect2(at + Vector2(x, -13), Vector2(5, 26)), Color(1, 1, 1, 0.38))
+	_soft_disc(at, 38.0, _a(0.4))
+	draw_arc(at, 30.0, 0, TAU, 48, Color(1, 1, 1, _a(0.24)), 1.5, true)
+	for x in [-9.0, 3.0]:
+		draw_rect(Rect2(at + Vector2(x - 1, -14), Vector2(8, 28)), Color(0, 0, 0, _a(0.35)))
+		draw_rect(Rect2(at + Vector2(x, -13), Vector2(6, 26)), Color(1, 1, 1, _a(0.72)))
+
+## The chosen button strength applied to an opacity.
+func _a(alpha: float) -> float:
+	return minf(alpha * _strength, 1.0)
+
+## A faint dark pool with soft edges, never a hard circle.
+func _soft_disc(at: Vector2, radius: float, alpha: float) -> void:
+	for i in 5:
+		draw_circle(at, radius * (1.0 - i * 0.13), Color(0, 0, 0, alpha * 0.28), true, -1.0, true)
 
 func _draw_stick() -> void:
-	draw_circle(stick_origin, R, Color(1, 1, 1, 0.025))
-	draw_arc(stick_origin, R, 0, TAU, 72, Color(1, 1, 1, 0.11), 2.0, true)
-	draw_circle(stick_pos, 36, Color(1, 1, 1, 0.2 if running else 0.12))
-	draw_arc(stick_pos, 36, 0, TAU, 48, Color(1, 1, 1, 0.2), 1.5, true)
+	draw_circle(stick_origin, R, Color(1, 1, 1, _a(0.03)))
+	draw_arc(stick_origin, R, 0, TAU, 72, Color(1, 1, 1, _a(0.14)), 2.0, true)
+	draw_circle(stick_pos, 36, Color(1, 1, 1, _a(0.22 if running else 0.14)))
+	draw_arc(stick_pos, 36, 0, TAU, 48, Color(1, 1, 1, _a(0.24)), 1.5, true)
 	if running:
 		var top := stick_origin + Vector2(0, -R - 18)
 		for y in [0.0, -13.0]:
@@ -175,10 +191,10 @@ func _draw_stick() -> void:
 ## The bottle in the pocket: only there while one is carried, with a dot for each.
 func _draw_bottle(at: Vector2) -> void:
 	var size := Vector2(96.0 * _bottle_icon.get_width() / _bottle_icon.get_height(), 96.0)
-	draw_texture_rect(_bottle_icon, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, 0.55 if game.player.can_throw() else 0.25))
+	draw_texture_rect(_bottle_icon, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, _a(0.75 if game.player.can_throw() else 0.35)))
 	var count: int = game.player.bottles
 	for i in count:
-		draw_circle(at + Vector2((i - (count - 1) * 0.5) * 13.0, 58), 3.2, Color(1, 1, 1, 0.5))
+		draw_circle(at + Vector2((i - (count - 1) * 0.5) * 13.0, 58), 3.2, Color(1, 1, 1, _a(0.65)))
 
 func _draw_torch(at: Vector2) -> void:
 	var on: bool = game.player.torch_enabled and game.player.battery > 0.0
@@ -191,4 +207,5 @@ func _draw_torch(at: Vector2) -> void:
 		for spread in [18.0, 32.0, 46.0]:
 			draw_polygon(PackedVector2Array([lens + side * 13, lens + dir * 78 + side * spread, lens + dir * 78 - side * spread, lens - side * 13]),
 				PackedColorArray([Color(1, 0.95, 0.75, 0.13), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0.13)]))
-	draw_texture_rect(_torch_icon, rect, false, Color(1, 1, 1, 0.72 if on else 0.4))
+	_soft_disc(at, 66.0, _a(0.3))
+	draw_texture_rect(_torch_icon, rect, false, Color(1, 1, 1, _a(0.86 if on else 0.6)))

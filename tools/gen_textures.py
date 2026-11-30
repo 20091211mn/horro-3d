@@ -109,9 +109,11 @@ def wall(name, paint_low, paint_high, damage):
     base = mix(base, (0.16, 0.12, 0.06), topd * 0.7)
     mould = ss(0.62, 0.75, fbm(2.0, 3, 200)) * (grain > 0.52) * np.clip(damp + topd + 0.12, 0, 1)
     base = mix(base, (0.025, 0.035, 0.02), mould * 0.85)
-    cr = cracks(9, 90, 2.2)
-    base = mix(base, (0.05, 0.045, 0.04), cr * 0.85)
-    height -= cr * 0.07
+    cr = cracks(9, 90, 1.0)
+    # hairlines that fade in and out, widened a little where the paint has let go
+    cr = np.clip(ndimage.gaussian_filter(cr, 0.8, mode="wrap") * 1.15, 0, 1) * (0.12 + 0.88 * ss(0.44, 0.62, mid))
+    base = mix(base, (0.14, 0.12, 0.095), cr * 0.55)
+    height -= cr * 0.035
     rough = 0.62 + 0.28 * peel + (mid - 0.5) * 0.25 - damp * 0.2
     save(name, base, height, rough, 3.2)
 
@@ -271,3 +273,51 @@ d = np.sqrt((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 2
 v = ss(1.0, 0.82, d) * (0.42 + 0.58 * np.exp(-(d / 0.46) ** 2)) + 0.12 * np.exp(-((d - 0.74) / 0.05) ** 2)
 v *= 0.9 + 0.2 * fbm(2.2, 2, 80)
 Image.fromarray(np.clip(v * 255, 0, 255).astype(np.uint8)).convert("RGB").resize((512, 512)).save(f"{OUT}/flashlight.png")
+
+# --- door faces (added in 1.7; appended so everything above stays the same) -------------------
+DW, DH = 512, 1024          # one whole face: 1.26 m x 2.30 m
+
+def door_noise(beta, lo, hi, sx=1.0, sy=1.0):
+    return np.asarray(Image.fromarray((fbm(beta, lo, hi, sx, sy) * 255).astype(np.uint8)).crop((0, 0, DW, DH)), float) / 255
+
+def door_face(name, paint, under, grain_amount, coverage):
+    v, u = np.mgrid[0:DH, 0:DW].astype(float)
+    u /= DW; v /= DH                                   # v: 0 at the top of the door
+    big, mid, fine = door_noise(2.4, 2, 60), door_noise(1.8, 8, 200), door_noise(0.7, 60, 500)
+    brush = door_noise(1.1, 10, 400, 1.0, 5.0)          # long vertical strokes
+    base = np.ones((DH, DW, 3)) * np.array(paint, float)
+    base *= (0.9 + 0.2 * big + 0.07 * (brush - 0.5) + 0.05 * (fine - 0.5))[..., None]
+    # paint worn through along the edges, around the handle and where feet kick
+    edge = np.exp(-np.minimum(u, 1 - u) / 0.025) + np.exp(-(1 - v) / 0.05)
+    handle = np.exp(-(((u - 0.83) / 0.12) ** 2 + ((v - 0.53) / 0.075) ** 2))
+    feet = ss(0.8, 1.0, v)
+    wear = mid * 0.45 + fine * 0.2 + big * 0.35 + edge * 0.16 + handle * 0.12 + feet * 0.1
+    chip_level = np.quantile(wear, 1.0 - coverage)      # share of the face that has lost its paint
+    chips = ss(chip_level, chip_level + 0.012, wear)
+    rim = np.clip(ss(chip_level - 0.022, chip_level, wear) - chips, 0, 1)
+    wood = np.ones((DH, DW, 3)) * np.array(under, float)
+    wood *= (0.75 + 0.5 * door_noise(1.3, 6, 300, 1.0, 7.0) * grain_amount + 0.25 * fine)[..., None]
+    base = base + (wood - base) * chips[..., None]
+    base *= (1 + 0.22 * rim)[..., None]                 # lifted paint catches the light
+    def tint(c, t):
+        return base + (np.array(c, float) - base) * np.clip(t, 0, 1)[..., None]
+    base = tint((0.10, 0.075, 0.045), handle * ss(0.35, 0.75, mid) * 0.75)          # greasy hands
+    base = tint((0.07, 0.055, 0.04), ss(0.86, 1.0, v + (mid - 0.5) * 0.12) * 0.7)   # floor grime
+    scuff = ss(0.66, 0.74, door_noise(1.2, 12, 300, 5.0, 1.0)) * ss(0.78, 0.9, v)
+    base = tint((0.05, 0.045, 0.04), scuff * 0.6)
+    drip = door_noise(2.0, 4, 200, 0.7, 5.0)
+    base = tint((0.17, 0.10, 0.045), ss(0.62, 0.78, drip) * ss(0.55, 0.05, v) * 0.35)
+    height = 0.5 - chips * 0.035 + rim * 0.012 + (brush - 0.5) * 0.012 - chips * (brush - 0.5) * 0.04
+    rough = 0.5 + 0.35 * chips + (mid - 0.5) * 0.25 - handle * 0.18
+    Image.fromarray(np.clip(base * 255, 0, 255).astype(np.uint8)).save(f"{OUT}/{name}_a.jpg", quality=92)
+    h = ndimage.gaussian_filter(height, 0.8)
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 12.0
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 12.0
+    n = np.dstack([-dx, dy, np.ones_like(h)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(f"{OUT}/{name}_n.png")
+    Image.fromarray(np.clip(rough * 255, 0, 255).astype(np.uint8)).save(f"{OUT}/{name}_r.jpg", quality=92)
+    print("texture", name)
+
+door_face("door_wood", (0.50, 0.50, 0.43), (0.24, 0.15, 0.085), 1.0, 0.055)
+door_face("door_metal", (0.25, 0.33, 0.31), (0.23, 0.12, 0.065), 0.25, 0.045)
