@@ -181,6 +181,7 @@ jobs:
           path: build/NightShift-iOS-unsigned.ipa
 
       # Best effort: start the game in Apple's simulator and photograph it.
+      # (Godot's template only ships an x86_64 library for the simulator.)
       - name: Launch in the iPhone simulator
         continue-on-error: true
         timeout-minutes: 15
@@ -188,7 +189,7 @@ jobs:
           set -euo pipefail
           xcodebuild -project build/ios/NightShift.xcodeproj -scheme NightShift -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
-            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error" sim.log | tail -30; exit 1; }
+            ARCHS=x86_64 EXCLUDED_ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error" sim.log | tail -30; exit 1; }
           app=$(find build/sim/Build/Products -maxdepth 2 -name "*.app" | head -1)
           device=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot "$device"
