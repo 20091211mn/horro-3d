@@ -54,6 +54,12 @@ var scares: Scares
 var last_buzz := 0                  # milliseconds of the latest vibration (tests read it)
 var chasing := false
 var _quiet := 99.0                  # seconds since the last chase
+var updater: Updater
+var auto_update := true             # look for a newer build when the game opens
+var _menu_view: Control             # the screen showing the main menu, if it is up
+var _update_view: Control           # the screen showing the updates page, if it is up
+var _update_back := Callable()
+static var _known := {}             # what the last check found, kept across level reloads
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -63,6 +69,12 @@ func _ready() -> void:
 	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
 	_load_settings()
 	_set_level(difficulty)
+	updater = Updater.new()
+	add_child(updater)
+	updater.changed.connect(_on_update_changed)
+	if not _known.is_empty():
+		updater.status = _known.status
+		updater.latest = _known.latest
 	if not test_mode:
 		var previous := FileAccess.get_file_as_string(BOOT_MARK)
 		if previous != "" and previous != "ok":
@@ -78,6 +90,9 @@ func _ready() -> void:
 	net.match_starting.connect(_on_match_starting)
 	net.ended.connect(_on_net_ended)
 	var loading := _loading_screen()
+	if auto_update and not test_mode and _known.is_empty():
+		_known = {"status": Updater.IDLE, "latest": {}}      # once per run
+		updater.check()
 	_mark("loading")
 	# let the loading text reach the screen before the heavy work starts
 	await get_tree().process_frame
@@ -270,6 +285,7 @@ func _load_settings() -> void:
 		quality = clampi(c.get_value("game", "preset", quality), PERF, HIGH)
 		show_fps = c.get_value("game", "fps", show_fps)
 		vibrate = c.get_value("game", "vibrate", vibrate)
+		auto_update = c.get_value("game", "auto_update", auto_update)
 		difficulty = clampi(c.get_value("game", "difficulty", difficulty), Rules.EASY, Rules.NIGHTMARE)
 		for i in Rules.NAMES.size():
 			if c.has_section_key("best", str(i)):
@@ -282,6 +298,7 @@ func _save_settings() -> void:
 		return       # automated runs never touch the player's own settings
 	var c := ConfigFile.new()
 	c.set_value("game", "vibrate", vibrate)
+	c.set_value("game", "auto_update", auto_update)
 	c.set_value("game", "difficulty", difficulty)
 	for i in best:
 		c.set_value("best", str(i), best[i])
@@ -368,16 +385,50 @@ func show_menu() -> void:
 		subtitle = "توقفت اللعبة في المرة السابقة عند: %s\nشُغّلت الآن بأخف رسوم" % crashed_at
 	elif best.has(difficulty):
 		subtitle += "\nأفضل وقت للهروب (%s): %s" % [Rules.NAMES[difficulty], clock(best[difficulty])]
+	if updater.status == Updater.AVAILABLE:
+		subtitle += "\nيتوفر تحديث جديد: الإعدادات ثم التحديثات"
 	if notice != "":
 		subtitle = notice
 		notice = ""
 	hud.show_screen("المناوبة الأخيرة", subtitle, buttons, 0.34)
 	hud.footer(device_line())
+	_menu_view = hud.screen
 
 func show_settings(back: Callable) -> void:
 	var buttons := _settings_buttons(show_settings.bind(back))
+	buttons.append(["التحديثات" + ("  (يتوفر تحديث)" if updater.status == Updater.AVAILABLE else ""),
+		func() -> void:
+			show_updates(show_settings.bind(back))
+			updater.check()])
 	buttons.append(["رجوع", back])
 	hud.show_screen("الإعدادات", "اضغط على أي خيار لتغييره", buttons, 0.72)
+
+# ------------------------------------------------------------------ updates
+
+func show_updates(back: Callable) -> void:
+	_update_back = back
+	var system := Updater.platform()
+	var buttons: Array = []
+	if updater.status == Updater.AVAILABLE:
+		buttons.append(["تنزيل التحديث", func() -> void: OS.shell_open(Updater.download_url(system))])
+	buttons.append(["تحقق الآن", updater.check])
+	buttons.append(["الفحص عند فتح اللعبة: " + ("يعمل" if auto_update else "متوقف"), func() -> void:
+		auto_update = not auto_update
+		_save_settings()
+		show_updates(back)])
+	buttons.append(["رجوع", back])
+	hud.show_screen("التحديثات", updater.message(system), buttons, 0.8)
+	_update_view = hud.screen
+
+func _on_update_changed() -> void:
+	if updater.status in [Updater.CURRENT, Updater.AVAILABLE, Updater.FAILED]:
+		_known = {"status": updater.status, "latest": updater.latest}
+	if not booted:
+		return
+	if _update_view != null and hud.screen == _update_view:
+		show_updates(_update_back)
+	elif updater.status == Updater.AVAILABLE and state == "menu" and _menu_view != null and hud.screen == _menu_view:
+		show_menu()
 
 # ------------------------------------------------------------------ LAN rooms
 
@@ -421,7 +472,10 @@ func _search_screen() -> void:
 		buttons.append(["انضم: \u2066%s\u2069  (%d/4)" % [ip, _hosts[ip]], _join_room.bind(ip)])
 	buttons.append(["كتابة العنوان يدوياً", _ip_screen])
 	buttons.append(["رجوع", show_lan])
-	hud.show_screen("البحث عن غرفة", "جارٍ البحث على الشبكة..." if _hosts.is_empty() else "اختر الغرفة", buttons, 0.72)
+	var waiting := "جارٍ البحث على الشبكة..."
+	if OS.has_feature("ios"):       # Apple blocks the broadcast search for sideloaded apps
+		waiting += "\nعلى الأيفون قد لا تظهر الغرفة: اكتب العنوان يدوياً"
+	hud.show_screen("البحث عن غرفة", waiting if _hosts.is_empty() else "اختر الغرفة", buttons, 0.72)
 
 func _ip_screen() -> void:
 	_lan_screen = "ip"

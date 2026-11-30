@@ -27,17 +27,30 @@ func _ready() -> void:
 	_bottle_icon = load("res://assets/ui/bottle.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+## How far the right-hand controls must move in to stay clear of a notch or camera island.
+static func right_inset(safe: Rect2i, window: Vector2i, view_width: float) -> float:
+	if window.x <= 0 or safe.size.x <= 0:
+		return 0.0
+	var lost := maxf(window.x - safe.end.x, 0.0)
+	return clampf(lost * view_width / window.x - 12.0, 0.0, 140.0)
+
+func _inset() -> float:
+	if not OS.has_feature("mobile"):
+		return 0.0
+	return right_inset(DisplayServer.get_display_safe_area(), DisplayServer.window_get_size(), get_viewport_rect().size.x)
+
 ## Everything that can be tapped: name -> [centre, radius].
 func _buttons() -> Dictionary:
 	var s := get_viewport_rect().size
 	var me: Player = game.player
-	var d := {"pause": [Vector2(s.x - 58, 52), 42.0]}
+	var edge := s.x - _inset()
+	var d := {"pause": [Vector2(edge - 58, 52), 42.0]}
 	if me.downed:
 		return d
 	if me.has_torch:
-		d["torch"] = [Vector2(s.x - 112, s.y * 0.47), 74.0]
+		d["torch"] = [Vector2(edge - 112, s.y * 0.47), 74.0]
 	if me.bottles > 0 and not me.hidden:
-		d["bottle"] = [Vector2(s.x - 96, s.y * 0.76), 58.0]
+		d["bottle"] = [Vector2(edge - 96, s.y * 0.76), 58.0]
 	if me.hidden or me.target:
 		d["use"] = [_hand_spot(), 66.0]
 	return d

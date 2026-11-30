@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ios/**"]      # ios/* branches try a build without publishing it
   pull_request:
   workflow_dispatch:
 
@@ -70,11 +70,27 @@ jobs:
       - name: Two-player LAN test
         run: tests/lan.sh "$GODOT"
 
-      - name: Configure Android export
+      - name: Configure Android export and signing
+        env:
+          # Optional repository secret: a base64 keystore (alias androiddebugkey, password android).
+          # With it every release has the same signature, so phones can update in place.
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
           set -euo pipefail
-          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          store="$RUNNER_TEMP/debug.keystore"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > "$store"
+            echo "Signing with the repository's permanent key"
+          else
+            keytool -genkeypair -keystore "$store" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret: signed with a one-off key, so the old app must be removed before installing"
+          fi
+          fingerprint=$(keytool -list -v -keystore "$store" -storepass android -alias androiddebugkey \
+            | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ': ' | tr 'A-F' 'a-f' | cut -c1-32)
+          test -n "$fingerprint"
+          echo "KEY_FINGERPRINT=$fingerprint" >> "$GITHUB_ENV"
+          tools/ci_build_info.sh "$GITHUB_RUN_NUMBER" "$fingerprint"
           mkdir -p "$HOME/.config/godot"
           series="${GODOT_VERSION%.*}"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' \
@@ -104,13 +120,100 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: build-info
+          path: build_info.json
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: NightShift-Windows
           path: build/windows
 
+  ios:
+    # Apple's tools only run on macOS. The result is unsigned: the player signs it while installing.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot and the iOS template
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="$RELEASES/$GODOT_VERSION-stable"
+          curl -fsSL --retry 3 -o godot.zip "$base/Godot_v$GODOT_VERSION-stable_macos.universal.zip"
+          curl -fsSL --retry 3 -o templates.tpz "$base/Godot_v$GODOT_VERSION-stable_export_templates.tpz"
+          unzip -q godot.zip
+          dest="$HOME/Library/Application Support/Godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz templates/ios.zip templates/version.txt -d "$dest"
+          rm templates.tpz
+          echo "GODOT=$RUNNER_TEMP/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+
+      - name: Create the Xcode project
+        run: |
+          set -euo pipefail
+          tools/ci_build_info.sh "$GITHUB_RUN_NUMBER"
+          "$GODOT" --headless --path . --import
+          mkdir -p build/ios
+          "$GODOT" --headless --path . --export-release iOS build/ios/NightShift.ipa
+          ls build/ios
+          test -d build/ios/NightShift.xcodeproj
+
+      - name: Build the app without signing
+        run: |
+          set -euo pipefail
+          xcodebuild -project build/ios/NightShift.xcodeproj -scheme NightShift -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > xcodebuild.log 2>&1 \
+            || { grep -E "error|warning: " xcodebuild.log | tail -40; tail -40 xcodebuild.log; exit 1; }
+          app=$(find build/derived/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          test -n "$app"
+          file "$app"/NightShift
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersionString|MinimumOSVersion|NSLocalNetwork"
+          mkdir -p build/Payload
+          cp -R "$app" build/Payload/
+          (cd build && zip -q -r NightShift-iOS-unsigned.ipa Payload)
+          ls -l build/NightShift-iOS-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NightShift-iOS
+          path: build/NightShift-iOS-unsigned.ipa
+
+      # Best effort: start the game in Apple's simulator and photograph it.
+      - name: Launch in the iPhone simulator
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          xcodebuild -project build/ios/NightShift.xcodeproj -scheme NightShift -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error" sim.log | tail -30; exit 1; }
+          app=$(find build/sim/Build/Products -maxdepth 2 -name "*.app" | head -1)
+          device=$(xcrun simctl list devices available | grep -m1 -E "iPhone" | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl launch --console-pty "$device" com.horro3d.nightshift > run.log 2>&1 &
+          sleep 90
+          mkdir -p sim-shots
+          xcrun simctl io "$device" screenshot sim-shots/iphone.png
+          cp run.log sim-shots/run.log || true
+          cat run.log | tail -40
+          xcrun simctl spawn "$device" launchctl list | grep -i nightshift && echo "STILL RUNNING" | tee sim-shots/alive.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: sim-shots
+          if-no-files-found: ignore
+
   release:
-    # puts the APK on the repository's Releases page so it can be downloaded straight from a phone
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # puts the files on the repository's Releases page so they can be downloaded straight from a phone
+    needs: [build, ios]
+    # an iPhone build problem must not hold back the Android and Windows files
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -123,12 +226,24 @@ jobs:
         with:
           name: NightShift-Windows
           path: win
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-info
+          path: info
+      - uses: actions/download-artifact@v4
+        if: needs.ios.result == 'success'
+        with:
+          name: NightShift-iOS
+          path: out
       - name: Publish "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          HAS_IOS: ${{ needs.ios.result == 'success' }}
         run: |
           (cd win && zip -q -r ../out/NightShift-Windows.zip .)
+          # the small file the game reads to look for updates
+          jq -c --argjson ios "$HAS_IOS" '. + {ios: $ios}' info/build_info.json > out/version.json
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/NightShift.apk out/NightShift-Windows.zip \
-            --target "$GITHUB_SHA" --title "أحدث نسخة" --notes "بُنيت تلقائياً من الفرع main."
+          gh release create latest out/* \
+            --target "$GITHUB_SHA" --title "أحدث نسخة (بناء $GITHUB_RUN_NUMBER)" --notes "بُنيت تلقائياً من الفرع main."
