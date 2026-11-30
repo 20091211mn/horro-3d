@@ -43,6 +43,17 @@ var _lan_screen := ""         # "", choose, host, search, ip, connecting, joined
 var _hosts := {}              # ip -> players, filled by the search
 var _escape_sent := false
 var _runner: Node
+var difficulty := Rules.NORMAL      # chosen in the menu (a network game uses the host's)
+var round_level := Rules.NORMAL     # the difficulty of the round being played
+var rules: Dictionary = Rules.level(Rules.NORMAL)
+var vibrate := true
+var best := {}                      # difficulty -> fastest escape in seconds
+var run_time := 0.0
+var stats := {"chases": 0, "hides": 0, "thrown": 0}
+var scares: Scares
+var last_buzz := 0                  # milliseconds of the latest vibration (tests read it)
+var chasing := false
+var _quiet := 99.0                  # seconds since the last chase
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -51,6 +62,7 @@ func _ready() -> void:
 	use_touch = DisplayServer.is_touchscreen_available() or "--touch" in args
 	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
 	_load_settings()
+	_set_level(difficulty)
 	if not test_mode:
 		var previous := FileAccess.get_file_as_string(BOOT_MARK)
 		if previous != "" and previous != "ok":
@@ -257,20 +269,51 @@ func _load_settings() -> void:
 	if c.load(SETTINGS) == OK:
 		quality = clampi(c.get_value("game", "preset", quality), PERF, HIGH)
 		show_fps = c.get_value("game", "fps", show_fps)
+		vibrate = c.get_value("game", "vibrate", vibrate)
+		difficulty = clampi(c.get_value("game", "difficulty", difficulty), Rules.EASY, Rules.NIGHTMARE)
+		for i in Rules.NAMES.size():
+			if c.has_section_key("best", str(i)):
+				best[i] = float(c.get_value("best", str(i)))
 		sens = c.get_value("game", "sensitivity", sens)
 		brightness = clampi(c.get_value("game", "brightness", brightness), 0, 2)
 
 func _save_settings() -> void:
+	if test_mode:
+		return       # automated runs never touch the player's own settings
 	var c := ConfigFile.new()
+	c.set_value("game", "vibrate", vibrate)
+	c.set_value("game", "difficulty", difficulty)
+	for i in best:
+		c.set_value("best", str(i), best[i])
 	c.set_value("game", "preset", quality)
 	c.set_value("game", "fps", show_fps)
 	c.set_value("game", "sensitivity", sens)
 	c.set_value("game", "brightness", brightness)
 	c.save(SETTINGS)
 
+func _set_level(index: int) -> void:
+	round_level = index
+	rules = Rules.level(index)
+
+func cycle_difficulty() -> void:
+	difficulty = (difficulty + 1) % Rules.NAMES.size()
+	_set_level(difficulty)
+	_save_settings()
+
+static func clock(seconds: float) -> String:
+	return "\u2066%02d:%02d\u2069" % [int(seconds) / 60, int(seconds) % 60]
+
+## A short buzz on phones, if the player has not turned it off.
+func buzz(ms: int) -> void:
+	if not vibrate or not use_touch:
+		return
+	last_buzz = ms
+	if not test_mode:
+		Input.vibrate_handheld(ms)
+
 func _settings_buttons(refresh: Callable) -> Array:
 	var sens_name := "منخفضة" if sens < 0.8 else ("عالية" if sens > 1.2 else "عادية")
-	return [["السطوع: " + ["مظلم", "عادي", "ساطع"][brightness], func() -> void:
+	var list := [["السطوع: " + ["مظلم", "عادي", "ساطع"][brightness], func() -> void:
 			brightness = (brightness + 1) % 3
 			env.tonemap_exposure = _exposure()
 			_save_settings()
@@ -289,6 +332,13 @@ func _settings_buttons(refresh: Callable) -> Array:
 			player.sensitivity = sens
 			_save_settings()
 			refresh.call()]]
+	if use_touch:
+		list.append(["الاهتزاز: " + ("يعمل" if vibrate else "متوقف"), func() -> void:
+			vibrate = not vibrate
+			_save_settings()
+			buzz(60)
+			refresh.call()])
+	return list
 
 func show_menu() -> void:
 	state = "menu"
@@ -306,6 +356,9 @@ func show_menu() -> void:
 		player.yaw = 0.0
 		player.pitch = -0.05
 		start()],
+		["الصعوبة: " + Rules.NAMES[difficulty], func() -> void:
+			cycle_difficulty()
+			show_menu()],
 		["لعب جماعي LAN", show_lan],
 		["الإعدادات", func() -> void: show_settings(show_menu)]]
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
@@ -313,6 +366,8 @@ func show_menu() -> void:
 	var subtitle := "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس"
 	if crashed_at != "":
 		subtitle = "توقفت اللعبة في المرة السابقة عند: %s\nشُغّلت الآن بأخف رسوم" % crashed_at
+	elif best.has(difficulty):
+		subtitle += "\nأفضل وقت للهروب (%s): %s" % [Rules.NAMES[difficulty], clock(best[difficulty])]
 	if notice != "":
 		subtitle = notice
 		notice = ""
@@ -339,13 +394,19 @@ func _host_room() -> void:
 	if not net.host():
 		show_lan("تعذر إنشاء الغرفة. أغلق أي نسخة أخرى من اللعبة وحاول مجدداً")
 		return
+	net.difficulty = difficulty
 	_host_screen()
 
 func _host_screen() -> void:
 	var ips := Net.local_ips()
 	var address := "\u2066" + "  ,  ".join(ips) + "\u2069" if not ips.is_empty() else "لا يوجد اتصال بشبكة محلية"
 	hud.show_screen("غرفتك جاهزة", "عنوان الغرفة: %s\nاللاعبون: %d من %d" % [address, net.players.size(), Net.MAX_PLAYERS],
-		[["ابدأ مع الجميع" if net.players.size() > 1 else "ابدأ وحدك", net.start_match], ["إلغاء الغرفة", show_lan]], 0.72)
+		[["ابدأ مع الجميع" if net.players.size() > 1 else "ابدأ وحدك", net.start_match],
+		["الصعوبة: " + Rules.NAMES[difficulty], func() -> void:
+			cycle_difficulty()
+			net.difficulty = difficulty
+			_host_screen()],
+		["إلغاء الغرفة", show_lan]], 0.72)
 
 func _search_rooms() -> void:
 	net.leave()
@@ -432,6 +493,8 @@ func _start_wait() -> void:
 	hud.show_screen("لحظة...", "بانتظار بقية اللاعبين", [["مغادرة", leave_coop]], 0.85)
 	coop = Coop.new()
 	add_child(coop)
+	_set_level(net.difficulty)
+	level.place_loot(net.round_seed, round_level)
 	# everybody brings a torch, so there is none to find
 	for id in level.pickups.keys():
 		if level.pickups[id].kind == "flashlight":
@@ -463,6 +526,7 @@ func door_used(door: Door) -> void:
 		net.to_host("door", [level.doors.find(door), door.is_open, false])
 
 func report_hid(locker: Node3D) -> void:
+	stats.hides += 1
 	if coop:
 		net.to_host("hid", [level.lockers.find(locker)])
 	else:
@@ -512,6 +576,7 @@ func coop_end(won_game: bool) -> void:
 func _end_screen(won_game: bool) -> void:
 	var buttons: Array = []
 	var text := "خرج أحدكم إلى الليل ونجا الفريق." if won_game else "سقط الجميع."
+	text += "\n\nالمستوى: %s   ·   مدة الجولة: %s   ·   الفيوزات: %d من 3\n%s" % [Rules.NAMES[round_level], clock(run_time), found, _stats_line()]
 	if net.is_host:
 		buttons.append(["العب من جديد", net.start_match])
 	else:
@@ -520,6 +585,15 @@ func _end_screen(won_game: bool) -> void:
 	hud.show_screen("نجوتم" if won_game else "انتهت الجولة", text, buttons, 0.86, Hud.GOLD if won_game else Color(0.75, 0.08, 0.05))
 
 func start() -> void:
+	if coop == null:
+		_set_level(difficulty)
+		level.place_loot(7 if test_mode else randi(), round_level)
+	run_time = 0.0
+	stats = {"chases": 0, "hides": 0, "thrown": 0}
+	if scares == null and (coop == null or net.is_host):
+		scares = Scares.new()
+		add_child(scares)
+		scares.setup(self)
 	hud.close_screen()
 	hud.in_game.visible = true
 	hud.touch.visible = use_touch
@@ -527,7 +601,7 @@ func start() -> void:
 	capture_mouse()
 	hud.fade.color = Color(0, 0, 0, 1)
 	create_tween().tween_property(hud.fade, "color:a", 0.0, 2.5)
-	hud.say("استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.", 6.0)
+	hud.say("استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.  (%s)" % Rules.NAMES[round_level], 6.0)
 	if use_touch:
 		get_tree().create_timer(7.0, false).timeout.connect(func() -> void:
 			if state == "play" and coop == null and not player.has_torch:
@@ -553,11 +627,12 @@ func _pause_screen() -> void:
 	var buttons: Array = [["متابعة", resume], ["الإعدادات", func() -> void: show_settings(_pause_screen)]]
 	if coop == null:
 		buttons.append(["إعادة من البداية", restart])
+		buttons.append(["القائمة الرئيسية", to_menu])
 	else:
 		if net.is_host:
 			buttons.append(["إعادة الجولة للجميع", net.start_match])
 		buttons.append(["مغادرة الغرفة", leave_coop])
-	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F" if not use_touch else "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر"
+	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F    رمي زجاجة: G" if not use_touch else "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر"
 	help = hud.objective.text + "\n" + help
 	if coop:
 		help += "\nانتبه: اللعبة لا تتوقف في اللعب الجماعي"
@@ -574,6 +649,11 @@ func restart() -> void:
 	skip_menu = true
 	get_tree().reload_current_scene()
 
+func to_menu() -> void:
+	get_tree().paused = false
+	skip_menu = false
+	get_tree().reload_current_scene()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not booted:
 		return
@@ -584,6 +664,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			capture_mouse()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			player.interact()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			player.throw_bottle()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E:
@@ -594,6 +676,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				if state == "play" and not player.hidden:
 					player.toggle_torch()
+			KEY_G:
+				player.throw_bottle()
 			KEY_ESCAPE, KEY_P:
 				if state == "play":
 					pause()
@@ -617,9 +701,50 @@ func emit_noise(pos: Vector3, radius: float) -> void:
 	elif monster:
 		monster.hear(pos, radius)
 
+# ------------------------------------------------------------------ bottles and scares
+
+func throw_bottle(from: Vector3, speed: Vector3) -> void:
+	stats.thrown += 1
+	audio.play("step1", -9.0, 2.1)
+	Bottle.throw(self, from, speed)
+	if coop:
+		net.to_host("throw", [from, speed])
+
+func bottle_smashed(at: Vector3, struck: Monster) -> void:
+	audio.play_at("glass", at, 5.0, randf_range(0.92, 1.1), 36.0)
+	if at.distance_to(player.global_position) < 3.5:
+		buzz(40)
+	if coop and not net.is_host:
+		return
+	if struck:
+		struck.stagger(2.8)
+	else:
+		monster.lure(at)
+
+## Runs on every device when the host (or the solo game) starts a scare.
+func play_scare(kind: String, args: Array) -> void:
+	match kind:
+		"blackout":
+			level.blackout(float(args[0]))
+			audio.play("clang", -9.0, 0.45)
+			audio.play("whisper", -11.0, 0.8)
+			buzz(70)
+		"whisper":
+			audio.play_at("whisper", args[0], 4.0, randf_range(0.85, 1.1), 14.0)
+		"knock":
+			audio.play_at("knock", args[0], 7.0, randf_range(0.9, 1.05), 28.0)
+		"slam":
+			audio.play_at("clang", args[0], 5.0, 0.68, 30.0)
+			if player.global_position.distance_to(args[0]) < 9.0:
+				buzz(110)
+				player.shake = maxf(player.shake, 0.35)
+
 # ------------------------------------------------------------------ objectives
 
 func take_pickup(id: int) -> void:
+	if level.pickups.has(id) and level.pickups[id].kind == "bottle" and player.bottles >= Player.MAX_BOTTLES:
+		hud.say("لا تستطيع حمل أكثر من زجاجتين", 2.5)
+		return
 	if coop:
 		net.to_host("pickup", [id])      # the host decides who got it
 	else:
@@ -633,6 +758,10 @@ func apply_pickup(id: int, by: int, mine: bool) -> void:
 		audio.play("pickup", -5.0)
 	var hunting := coop == null or net.is_host
 	match kind:
+		"bottle":
+			if mine:
+				player.bottles = mini(player.bottles + 1, Player.MAX_BOTTLES)
+				hud.say("زجاجة فارغة. " + ("المس صورتها لترميها بعيداً وتشتّت انتباهه." if use_touch else "اضغط G لترميها وتشتّت انتباهه."), 4.5)
 		"flashlight":
 			player.give_torch()
 			hud.say("المصباح اليدوي. " + ("المس صورة المصباح لتشغيله وإطفائه." if use_touch else "اضغط F لتشغيله وإطفائه."), 5.0)
@@ -730,13 +859,21 @@ func _process(delta: float) -> void:
 		else:
 			danger *= 0.7
 	_danger = move_toward(_danger, danger, delta * 0.8)
+	if state in ["play", "note", "caught"] or (state == "pause" and coop):
+		run_time += delta
+	_chase_feel(delta)
 	post.set_shader_parameter("danger", 0.85 if state == "caught" else _danger)
 	if coop and coop.running and net.is_host:
 		_script_events(delta)
+		if scares and not test_mode:
+			scares.update(delta)
 	if state == "play":
-		audio.heartbeat(_danger, delta)
+		if audio.heartbeat(_danger, delta) and _danger > 0.7:
+			buzz(25)
 		if coop == null:
 			_script_events(delta)
+			if scares and not test_mode:
+				scares.update(delta)
 		if player.global_position.z < -30.7 and not player.downed:
 			if coop == null:
 				win()
@@ -745,6 +882,18 @@ func _process(delta: float) -> void:
 				net.to_host("escaped")
 	elif state == "caught":
 		_catch_scene(delta)
+
+## Music and a jolt when the hunter charges somewhere close.
+func _chase_feel(delta: float) -> void:
+	var hot := state in ["play", "note", "pause"] and monster.visible and monster.state == Monster.State.CHASE \
+		and not player.downed and monster.global_position.distance_to(player.global_position) < 17.0
+	if hot and not chasing:
+		if _quiet > 5.0:
+			stats.chases += 1
+			buzz(220)
+	chasing = hot
+	_quiet = 0.0 if hot else _quiet + delta
+	audio.chase_music(hot, delta)
 
 func _script_events(delta: float) -> void:
 	var p := player.global_position
@@ -755,7 +904,7 @@ func _script_events(delta: float) -> void:
 	# if the player lingers after finding the torch, the hunt starts anyway
 	if player.has_torch and monster.state == Monster.State.DORMANT and found == 0:
 		_dormant_time += delta
-		if _dormant_time > 150.0:
+		if _dormant_time > float(rules.dormant):
 			monster.activate()
 
 func caught() -> void:
@@ -775,6 +924,7 @@ func caught() -> void:
 	hud.touch.visible = false
 	hud.in_game.visible = false
 	audio.play("sting", 0.0, 1.15)
+	buzz(650)
 	var fwd := -player.cam.global_transform.basis.z
 	fwd.y = 0
 	var dir := (monster.global_position - player.global_position)
@@ -808,8 +958,8 @@ func _catch_scene(delta: float) -> void:
 		state = "over"
 		hud.fade.color = Color(0, 0, 0, 1)
 		release_mouse()
-		hud.show_screen("أمسك بك", "حاول مرة أخرى. استمع إلى أنفاسه، واستخدم الخزائن.",
-			[["حاول مجدداً", restart]], 1.0, Color(0.75, 0.08, 0.05))
+		hud.show_screen("أمسك بك", "استمع إلى أنفاسه، واستخدم الخزائن والزجاجات.\n\nالمستوى: %s   ·   صمدت: %s   ·   الفيوزات: %d من 3" % [Rules.NAMES[round_level], clock(run_time), found],
+			[["حاول مجدداً", restart], ["القائمة الرئيسية", to_menu]], 1.0, Color(0.75, 0.08, 0.05))
 		hud.fade.color = Color(0, 0, 0, 0)
 
 func win() -> void:
@@ -820,5 +970,19 @@ func win() -> void:
 	hud.touch.visible = false
 	hud.in_game.visible = false
 	release_mouse()
-	hud.show_screen("نجوت", "خرجت إلى الليل... لكن باب الغرفة ١٣ ما زال مفتوحاً.",
-		[["العب من جديد", restart]], 0.86)
+	var record := record_time()
+	var text := "خرجت إلى الليل... لكن باب الغرفة ١٣ ما زال مفتوحاً.\n\nالمستوى: %s   ·   وقتك: %s\n" % [Rules.NAMES[round_level], clock(run_time)]
+	text += "رقم قياسي جديد!" if record else "أفضل وقت لك: %s" % clock(best[round_level])
+	text += "\n" + _stats_line()
+	hud.show_screen("نجوت", text, [["العب من جديد", restart], ["القائمة الرئيسية", to_menu]], 0.86)
+
+func _stats_line() -> String:
+	return "مرات المطاردة: %d   ·   مرات الاختباء: %d   ·   زجاجات رميتها: %d" % [stats.chases, stats.hides, stats.thrown]
+
+## Keeps the fastest solo escape of each difficulty. True when this one beats it.
+func record_time() -> bool:
+	if best.has(round_level) and best[round_level] <= run_time:
+		return false
+	best[round_level] = run_time
+	_save_settings()
+	return true

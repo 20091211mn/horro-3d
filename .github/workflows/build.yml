@@ -55,6 +55,12 @@ jobs:
           timeout 300 "$GODOT" --headless --path . -- --run=touch_test --touch | tee touch.log
           grep -q "RESULT: 0 failure" touch.log
 
+      - name: Difficulty, bottles, scares and results test
+        run: |
+          set -o pipefail
+          timeout 600 "$GODOT" --headless --path . -- --run=extras --touch | tee extras.log
+          grep -q "RESULT: 0 failure" extras.log
+
       - name: Graphics presets test
         run: |
           set -o pipefail

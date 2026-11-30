@@ -54,6 +54,19 @@ func playing() -> bool:
 func fuses() -> Array:
 	return game.level.pickups.keys().filter(func(id: int) -> bool: return game.level.pickups[id].kind == "fuse")
 
+func flying() -> int:
+	return game.level.get_parent().get_children().filter(func(n: Node) -> bool: return n is Bottle).size()
+
+## Both logs must show the same line (lan.sh compares them).
+func print_loot() -> void:
+	var list: Array = []
+	for id in game.level.pickups:
+		var e: Dictionary = game.level.pickups[id]
+		if e.kind in ["fuse", "bottle"]:
+			list.append("%d:%s%s" % [id, e.kind, e.nodes[2].position])
+	list.sort()
+	print("LOOT ", list)
+
 func friend() -> Survivor:
 	return game.coop.survivors.values()[0] if game.coop and not game.coop.survivors.is_empty() else null
 
@@ -72,6 +85,7 @@ func _run() -> void:
 func _host() -> void:
 	game.show_lan()
 	await shot("lan_menu")
+	game.difficulty = Rules.NIGHTMARE
 	game._host_room()
 	check(game.net.active and game.net.is_host, "room created")
 	await until("a friend joined the room", func() -> bool: return game.net.players.size() == 2)
@@ -80,12 +94,17 @@ func _host() -> void:
 	game.net.start_match()
 	await until("match started", playing)
 	await until("friend's avatar exists", func() -> bool: return friend() != null)
+	print_loot()
+	check(game.round_level == Rules.NIGHTMARE, "round uses the host's difficulty")
 	await until("friend's movement arrives", func() -> bool: return friend().global_position.distance_to(Vector3(0, 0, 1.0)) < 0.3)
 	put(Vector3(0, 0.02, 3.4), Vector3(0, 1.2, 1.0))
 	await wait(1.2)
 	await shot("friend")
 	await until("friend's fuse is shared", func() -> bool: return game.found == 1 and game.carried == 1 and fuses().size() == 2)
 	await until("friend's door opens here", func() -> bool: return game.level.doors[0].is_open)
+	await until("friend's thrown bottle flies here", func() -> bool: return flying() > 0 or get_tree().get_nodes_in_group("litter").size() > 0)
+	game._set_level(game.round_level)
+	game.scares.trigger("blackout", game.player)
 	game.take_pickup(fuses()[0])
 	check(game.found == 2, "host picked the second fuse")
 	await until("hunter wakes", func() -> bool: return game.monster.visible)
@@ -138,6 +157,8 @@ func _join() -> void:
 	game._join_room(game._hosts.keys()[0])
 	await until("joined the room", func() -> bool: return game._lan_screen == "joined")
 	await until("match started", playing)
+	print_loot()
+	check(game.round_level == Rules.NIGHTMARE, "round uses the host's difficulty")
 	put(Vector3(0, 0.02, 1.0), Vector3(0, 1.2, 4.0))
 	await wait(2.0)
 	await until("host's avatar follows", func() -> bool: return friend() != null and friend().global_position.distance_to(Vector3(0, 0, 3.4)) < 0.3)
@@ -145,6 +166,13 @@ func _join() -> void:
 	game.take_pickup(fuses()[0])
 	await until("fuse granted by the host", func() -> bool: return game.found == 1 and fuses().size() == 2)
 	game.level.doors[0]._use()
+	var bottle: int = game.level.pickups.keys().filter(func(id: int) -> bool: return game.level.pickups[id].kind == "bottle")[0]
+	game.take_pickup(bottle)
+	await until("bottle granted to me", func() -> bool: return game.player.bottles == 1)
+	await wait(1.0)
+	game.player.throw_bottle()
+	check(game.player.bottles == 0, "guest threw it")
+	await until("host's blackout reaches me", func() -> bool: return game.level.dark())
 	await until("host's fuse is shared", func() -> bool: return game.found == 2)
 	await until("hunter is mirrored here", func() -> bool: return game.monster.visible)
 	await until("caught by the host's hunter", func() -> bool: return game.state == "caught")

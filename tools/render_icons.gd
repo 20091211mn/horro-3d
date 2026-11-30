@@ -1,5 +1,5 @@
 extends SceneTree
-## Photographs the 3D torch for the on-screen button:
+## Photographs the 3D torch and bottle for the on-screen controls:
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 -s tools/render_icons.gd
 
 func _initialize() -> void:
@@ -46,5 +46,23 @@ func _run() -> void:
 	img.resize(360, img.get_height() * 360 / img.get_width(), Image.INTERPOLATE_LANCZOS)
 	DirAccess.make_dir_recursive_absolute("res://assets/ui")
 	img.save_png("res://assets/ui/flashlight.png")
+	print("icon ", img.get_size())
+	# the bottle, tilted a little as if held
+	holder.queue_free()
+	var bottle := Node3D.new()
+	view.add_child(bottle)
+	var upright := Node3D.new()
+	upright.position.y = -0.137
+	bottle.add_child(upright)
+	Bottle.model(upright)
+	bottle.rotation = Vector3(deg_to_rad(8), 0, deg_to_rad(-20))
+	cam.size = 0.34
+	for i in 8:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	img = view.get_texture().get_image()
+	img = img.get_region(img.get_used_rect().grow(6))
+	img.resize(img.get_width() * 300 / img.get_height(), 300, Image.INTERPOLATE_LANCZOS)
+	img.save_png("res://assets/ui/bottle.png")
 	print("icon ", img.get_size())
 	quit()

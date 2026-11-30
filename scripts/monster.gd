@@ -4,10 +4,6 @@ extends Node3D
 
 enum State { DORMANT, GLIMPSE, PATROL, INVESTIGATE, CHASE, SEARCH, CATCH }
 
-const WALK := 1.05
-const HUNT := 1.7
-const SPRINT := 3.25
-
 var game: Node
 var model: CreatureModel
 var state := State.DORMANT
@@ -25,6 +21,7 @@ var breath: AudioStreamPlayer3D
 var _growl_cd := 0.0
 var prey: Node3D = null       # Player (this device) or Survivor (a friend over LAN)
 var _rest := 0.0              # co-op: pause after catching someone
+var stun := 0.0               # reeling after a bottle to the head
 
 func setup(game_ref: Node) -> void:
 	game = game_ref
@@ -39,6 +36,9 @@ func setup(game_ref: Node) -> void:
 	vanish()
 
 func vanish() -> void:
+	stun = 0.0
+	path = PackedVector3Array()    # never walk an old route from a new place
+	path_i = 0
 	state = State.DORMANT
 	prey = null
 	model.staring = false
@@ -109,12 +109,37 @@ func _next_patrol() -> void:
 func hear(pos: Vector3, radius: float) -> void:
 	if state in [State.DORMANT, State.GLIMPSE, State.CHASE, State.CATCH]:
 		return
-	if global_position.distance_to(pos) < radius * (1.5 if enraged else 1.0):
+	if global_position.distance_to(pos) < radius * game.rules.hear * (1.5 if enraged else 1.0):
 		if state != State.INVESTIGATE:
 			_say("growl")
 		state = State.INVESTIGATE
 		timer = 0.0
 		_go(pos)
+
+## A bottle smashing is louder than footsteps, and can even pull it off a trail it has lost.
+func lure(pos: Vector3) -> void:
+	if not visible or state in [State.DORMANT, State.GLIMPSE, State.CATCH]:
+		return
+	if state == State.CHASE:
+		if lost_time < 0.6 or knows_locker:
+			return
+		state = State.SEARCH
+		prey = null
+		seen_time = 0.0
+	if global_position.distance_to(pos) < 26.0:
+		if state != State.INVESTIGATE:
+			_say("growl")
+		state = State.INVESTIGATE
+		timer = 0.0
+		_go(pos)
+
+## Struck by a thrown bottle: it reels for a moment.
+func stagger(seconds: float) -> void:
+	if state in [State.DORMANT, State.GLIMPSE, State.CATCH]:
+		return
+	stun = seconds
+	seen_time = 0.0
+	_say("growl")
 
 func can_see(p: Node3D) -> bool:
 	if p.hidden:
@@ -125,6 +150,7 @@ func can_see(p: Node3D) -> bool:
 	var sight := 13.0 if p.flashlight_on() else 7.0
 	if state == State.CHASE:
 		sight = 15.0
+	sight *= game.rules.sight
 	if dist > sight:
 		return false
 	if dist > 2.2 and state != State.CHASE:
@@ -180,6 +206,12 @@ func _physics_process(delta: float) -> void:
 		_tick_rest(delta)
 		return
 	_growl_cd -= delta
+	if stun > 0.0:
+		stun -= delta
+		model.gait = 0.0
+		model.reach = 0.2
+		rotation.y += sin(stun * 23.0) * delta * 2.2
+		return
 	var speed := 0.0
 	if state == State.GLIMPSE:
 		speed = 2.4
@@ -191,7 +223,7 @@ func _physics_process(delta: float) -> void:
 	if _look_around():
 		var dist := global_position.distance_to(prey.global_position)
 		seen_time += delta * (3.0 if dist < 3.5 else 1.0)
-		if seen_time > 0.55 and state != State.CHASE:
+		if seen_time > float(game.rules.notice) and state != State.CHASE:
 			state = State.CHASE
 			knows_locker = null
 			repath = 0.0
@@ -211,7 +243,7 @@ func _physics_process(delta: float) -> void:
 
 	match state:
 		State.PATROL:
-			speed = HUNT if enraged else WALK
+			speed = game.rules.hunt if enraged else game.rules.walk
 			if _follow(delta, speed):
 				timer += delta
 				speed = 0.0
@@ -219,13 +251,13 @@ func _physics_process(delta: float) -> void:
 					timer = 0.0
 					_next_patrol()
 		State.INVESTIGATE:
-			speed = HUNT
+			speed = game.rules.hunt
 			if _follow(delta, speed):
 				speed = 0.0
 				state = State.SEARCH
 				timer = 6.0
 		State.SEARCH:
-			speed = WALK
+			speed = game.rules.walk
 			timer -= delta
 			if _follow(delta, speed):
 				var o := Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
@@ -235,7 +267,7 @@ func _physics_process(delta: float) -> void:
 				timer = 0.0
 				_next_patrol()
 		State.CHASE:
-			speed = SPRINT + (0.2 if enraged else 0.0)
+			speed = float(game.rules.sprint) + (0.2 if enraged else 0.0)
 			repath -= delta
 			if knows_locker:
 				if _follow(delta, speed) or global_position.distance_to(knows_locker.global_position) < 1.25:

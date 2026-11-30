@@ -14,6 +14,7 @@ const RUN_AT := 1.55          # push the thumb this far past the ring to run
 const TORCH_WIDTH := 150.0
 var _torch_icon: Texture2D
 var _hand_icon: Texture2D
+var _bottle_icon: Texture2D
 var _hand_at := Vector2.ZERO
 var _hand_alpha := 0.0
 var _tap := {}                # finger -> where and when it touched the hand
@@ -23,6 +24,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_torch_icon = load("res://assets/ui/flashlight.png")
 	_hand_icon = load("res://assets/ui/hand.png")
+	_bottle_icon = load("res://assets/ui/bottle.png")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 ## Everything that can be tapped: name -> [centre, radius].
@@ -34,6 +36,8 @@ func _buttons() -> Dictionary:
 		return d
 	if me.has_torch:
 		d["torch"] = [Vector2(s.x - 112, s.y * 0.47), 74.0]
+	if me.bottles > 0 and not me.hidden:
+		d["bottle"] = [Vector2(s.x - 96, s.y * 0.76), 58.0]
 	if me.hidden or me.target:
 		d["use"] = [_hand_spot(), 66.0]
 	return d
@@ -74,11 +78,15 @@ func _input(event: InputEvent) -> void:
 					else:
 						game.pause()
 					return
-			# a short tap on the hand uses it; dragging from there still looks around
-			var on_hand: bool = buttons.has("use") and p.distance_to(buttons["use"][0]) < buttons["use"][1]
-			if on_hand:
-				_tap[event.index] = [p, Time.get_ticks_msec()]
-			if not on_hand and p.x < get_viewport_rect().size.x * 0.45 and stick_id < 0:
+			# a short tap on the hand uses it (or on the bottle throws it);
+			# dragging from there still looks around
+			var on_item := ""
+			for key in ["use", "bottle"]:
+				if on_item == "" and buttons.has(key) and p.distance_to(buttons[key][0]) < buttons[key][1]:
+					on_item = key
+			if on_item != "":
+				_tap[event.index] = [p, Time.get_ticks_msec(), on_item]
+			if on_item == "" and p.x < get_viewport_rect().size.x * 0.45 and stick_id < 0:
 				stick_id = event.index
 				stick_origin = p
 				stick_pos = p
@@ -89,7 +97,10 @@ func _input(event: InputEvent) -> void:
 				var start: Array = _tap[event.index]
 				_tap.erase(event.index)
 				if p.distance_to(start[0]) < 30.0 and Time.get_ticks_msec() - int(start[1]) < 700:
-					game.player.interact()
+					if start[2] == "bottle":
+						game.player.throw_bottle()
+					else:
+						game.player.interact()
 			if event.index == stick_id:
 				stick_id = -1
 				running = false
@@ -127,6 +138,8 @@ func _draw() -> void:
 		_draw_stick()
 	if buttons.has("torch"):
 		_draw_torch(buttons["torch"][0])
+	if buttons.has("bottle"):
+		_draw_bottle(buttons["bottle"][0])
 	if _hand_alpha > 0.0:
 		var size := Vector2(52, 52.0 * _hand_icon.get_height() / _hand_icon.get_width())
 		draw_texture_rect(_hand_icon, Rect2(_hand_at - size * 0.5, size), false, Color(1, 1, 1, _hand_alpha * 0.92))
@@ -145,6 +158,14 @@ func _draw_stick() -> void:
 		for y in [0.0, -13.0]:
 			draw_polyline(PackedVector2Array([top + Vector2(-16, y + 9), top + Vector2(0, y - 3), top + Vector2(16, y + 9)]),
 				Color(1, 1, 1, 0.35), 3.0, true)
+
+## The bottle in the pocket: only there while one is carried, with a dot for each.
+func _draw_bottle(at: Vector2) -> void:
+	var size := Vector2(96.0 * _bottle_icon.get_width() / _bottle_icon.get_height(), 96.0)
+	draw_texture_rect(_bottle_icon, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, 0.55 if game.player.can_throw() else 0.25))
+	var count: int = game.player.bottles
+	for i in count:
+		draw_circle(at + Vector2((i - (count - 1) * 0.5) * 13.0, 58), 3.2, Color(1, 1, 1, 0.5))
 
 func _draw_torch(at: Vector2) -> void:
 	var on: bool = game.player.torch_enabled and game.player.battery > 0.0

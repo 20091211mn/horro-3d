@@ -16,6 +16,9 @@ var doors: Array[Door] = []
 var exit_door: Door
 var pickups := {}            # id -> {kind, nodes}
 var _next_pickup := 0
+var loot := {}               # this round's fuse and bottle spots
+var _dark_left := 0.0        # a scare has put the lamps out
+var _dark_total := 0.0
 var lights: Array[Dictionary] = []
 var lockers: Array[Node3D] = []
 var panel_slots: Array[StandardMaterial3D] = []
@@ -516,8 +519,17 @@ func _cull_lights() -> void:
 		var reach := 2.5 if light.is_in_group("glint") else (13.0 if light is SpotLight3D else 8.5)
 		light.visible = flat.length() < reach
 
+## Every lamp dies for a few seconds.
+func blackout(seconds: float) -> void:
+	_dark_total = seconds
+	_dark_left = seconds
+
+func dark() -> bool:
+	return _dark_left > 0.0
+
 func _process(delta: float) -> void:
 	_time += delta
+	_dark_left = maxf(_dark_left - delta, 0.0)
 	if _cheap:
 		_cull_t -= delta
 		if _cull_t <= 0.0:
@@ -535,6 +547,13 @@ func _process(delta: float) -> void:
 				k = (1.0 if fmod(_time * 13.0 + sin(_time * 31.0), 1.0) > 0.35 else 0.05) if v > 0.7 else (0.06 if v < -0.9 else 0.75)
 			"pulse":
 				k = 0.65 + 0.35 * sin(_time * 2.1 + s)
+		if _dark_left > 0.0:
+			# out at once, then they stutter back to life
+			var since := _dark_total - _dark_left
+			if _dark_left > 0.8 or since < 0.1:
+				k = 0.0
+			else:
+				k *= 1.0 if fmod(_dark_left * 17.0 + s, 1.0) > 0.55 else 0.0
 		d.light.light_energy = d.energy * k
 		d.mat.emission_energy_multiplier = 0.1 + 3.4 * k
 
@@ -589,9 +608,6 @@ func _story_objects() -> void:
 		func() -> String: return game.panel_prompt(), func() -> void: game.use_panel())
 	Build.tube(self, Vector3(px + 0.06, 1.8, -28.6), Vector3(px + 0.06, 3.2, -28.6), 0.03, Props.rust())
 
-	_pickup("fuse", Vector3(-5.8, 0.845, -10.8), "التقاط الفيوز")
-	_pickup("fuse", Vector3(-7.45, 0.93, -26.85), "التقاط الفيوز")
-	_pickup("fuse", Vector3(6.4, 0.93, -23.05), "التقاط الفيوز")
 	_pickup("flashlight", Vector3(-2.45, 0.78, 4.3), "التقاط المصباح اليدوي")
 	for p in [Vector3(-3.75, 0.66, 0.4), Vector3(2.35, 1.23, -6.4), Vector3(7.7, 0.945, -10.1), Vector3(-9.8, 0.91, -17.35), Vector3(4.2, 0.93, -24.5)]:
 		_pickup("battery", p, "التقاط بطارية")
@@ -600,7 +616,7 @@ func _story_objects() -> void:
 	_note(Vector3(-5.9, 0.795, -10.55), "سجل الطبيب المناوب",
 		"الليلة السابعة.\n\nالمريض في الغرفة ١٣ لم يعد يشبه البشر. يسمع وقع الأقدام من آخر الممر، فلا تركض إلا إذا رآك.\n\nوزّعت الفيوزات: واحد هنا في مكتبي، وواحد في المشرحة، والأخير في غرفة العمليات.")
 	_note(Vector3(2.35, 1.19, -6.2), "ورقة ممزقة",
-		"...ضوء المصباح يجذبه من بعيد.\nأطفئه حين يقترب.\n\nلا يستطيع رؤيتك داخل الخزانة، ما لم يرَك وأنت تدخلها.")
+		"...ضوء المصباح يجذبه من بعيد.\nأطفئه حين يقترب.\n\nلا يستطيع رؤيتك داخل الخزانة، ما لم يرَك وأنت تدخلها.\n\nارمِ زجاجة بعيداً وسيذهب نحو صوت تحطمها.")
 
 func _fuse_model(pos: Vector3) -> Node3D:
 	var n := Node3D.new()
@@ -613,9 +629,26 @@ func _fuse_model(pos: Vector3) -> Node3D:
 	Build.cyl(n, 0.0355, 0.04, Vector3.ZERO, Mats.flat(Color(0.5, 0.05, 0.02), 0.5))
 	return n
 
+## Puts this round's fuses and bottles in the building (once, when the round begins).
+func place_loot(seed_value: int, difficulty: int) -> void:
+	if not loot.is_empty():
+		return
+	loot = Rules.layout(seed_value, difficulty)
+	for spot in loot.fuses:
+		_pickup("fuse", spot[0], "التقاط الفيوز")
+	for spot in loot.bottles:
+		_pickup("bottle", spot[0], "التقاط الزجاجة")
+	if _cheap:
+		_cull_lights()
+
 func _pickup(kind: String, pos: Vector3, text: String) -> void:
 	var n: Node3D
 	match kind:
+		"bottle":
+			n = Node3D.new()
+			n.position = pos
+			add_child(n)
+			Bottle.model(n)
 		"fuse":
 			n = _fuse_model(pos + Vector3(0, 0.0, 0))
 			n.rotation_degrees = Vector3(0, rng.randf() * 360.0, 90)
@@ -641,12 +674,13 @@ func _pickup(kind: String, pos: Vector3, text: String) -> void:
 	glint.light_color = Color(1.0, 0.78, 0.4)
 	glint.light_energy = 0.09
 	glint.omni_range = 0.7
-	glint.position = pos + Vector3(0, 0.22, 0)
+	glint.position = pos + Vector3(0, 0.34 if kind == "bottle" else 0.22, 0)
 	glint.add_to_group("glint")
 	add_child(glint)
 	var id := _next_pickup
 	_next_pickup += 1
-	var it := Interactable.make(self, Vector3(0.34, 0.24, 0.34), pos,
+	var box := Vector3(0.24, 0.32, 0.24) if kind == "bottle" else Vector3(0.34, 0.24, 0.34)
+	var it := Interactable.make(self, box, pos + Vector3(0, 0.14 if kind == "bottle" else 0.0, 0),
 		func() -> String: return text,
 		func() -> void: game.take_pickup(id))
 	it.set_meta("kind", kind)

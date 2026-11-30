@@ -27,6 +27,9 @@ var locker: Node3D = null
 var frozen := false
 var downed := false        # co-op: waiting for a friend
 var immune_time := 0.0
+var bottles := 0           # empty bottles in the pocket, ready to throw
+const MAX_BOTTLES := 2
+var _throw_wait := 0.0
 var viewmodel: ViewModel
 var sensitivity := 1.0
 var shake := 0.0
@@ -116,6 +119,22 @@ func face(point: Vector3) -> void:
 	yaw = atan2(-d.x, -d.z)
 	pitch = atan2(d.y, Vector2(d.x, d.z).length())
 
+func can_throw() -> bool:
+	return bottles > 0 and _throw_wait <= 0.0 and not (hidden or frozen or downed)
+
+func throw_bottle() -> void:
+	if not can_throw() or game.state != "play":
+		return
+	bottles -= 1
+	_throw_wait = 0.8
+	var aim := -cam.global_transform.basis.z
+	var from := cam.global_position + cam.global_transform.basis * Vector3(-0.16, -0.06, 0.0)
+	# never let it start on the far side of a wall
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, from + aim * 0.35, 1)
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		from = cam.global_position
+	game.throw_bottle(from, aim * Bottle.SPEED + Vector3(0, 2.1, 0) + velocity * 0.5)
+
 func enter_locker(node: Node3D) -> void:
 	if hidden:
 		return
@@ -152,6 +171,7 @@ func interact() -> void:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	immune_time = maxf(immune_time - delta, 0.0)
+	_throw_wait = maxf(_throw_wait - delta, 0.0)
 	if game.state != "play" or frozen:
 		velocity = Vector3.ZERO
 		return
@@ -218,7 +238,7 @@ func _update_torch(delta: float) -> void:
 	var q := Quaternion.from_euler(Vector3(sin(_t * 1.3) * 0.008 + sin(_bob) * 0.012, cos(_t * 0.9) * 0.008, 0))
 	torch_holder.quaternion = torch_holder.quaternion.slerp(q, minf(delta * 8.0, 1.0))
 	if torch_enabled:
-		battery = maxf(battery - delta / 330.0, 0.0)
+		battery = maxf(battery - delta / float(game.rules.battery), 0.0)
 	var on := flashlight_on()
 	torch.visible = on
 	spill.visible = on

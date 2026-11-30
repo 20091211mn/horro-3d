@@ -7,7 +7,7 @@ const GAME_PORT := 47815
 const DISCOVERY_PORT := 47816
 const QUERY := "NIGHTSHIFT?"
 const REPLY := "NIGHTSHIFT!"
-const PROTOCOL := 1
+const PROTOCOL := 2
 const MAX_PLAYERS := 4
 
 signal lobby_changed
@@ -20,6 +20,8 @@ var is_host := false
 var in_match := false
 var players := {}            # peer id -> player number (1..4)
 var coop: Node = null        # the Coop node of the running level, if any
+var round_seed := 0          # the host's dice for this round, shared with everyone
+var difficulty := 1
 var _ready_peers := {}
 var _beacon: PacketPeerUDP   # host: answers searches
 var _search: PacketPeerUDP   # client: sends searches
@@ -144,16 +146,21 @@ func _lobby(list: Dictionary) -> void:
 	lobby_changed.emit()
 
 ## Host: starts (or restarts) the level on every device.
-func start_match() -> void:
+func start_match(level_choice := -1) -> void:
 	if not is_host:
 		return
+	if level_choice >= 0:
+		difficulty = level_choice
 	in_match = true
 	_ready_peers = {}
-	_begin.rpc()
-	_begin()
+	var dice := randi()
+	_begin.rpc(dice, difficulty)
+	_begin(dice, difficulty)
 
 @rpc("authority", "call_remote", "reliable")
-func _begin() -> void:
+func _begin(dice: int, level_choice: int) -> void:
+	round_seed = dice
+	difficulty = level_choice
 	in_match = true
 	coop = null
 	match_starting.emit()

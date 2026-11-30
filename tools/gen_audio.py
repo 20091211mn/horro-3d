@@ -113,4 +113,30 @@ save("power", reverb(power, 1.0, 0.15), 0.8)
 k = t(4.0)
 buzz = np.tanh(np.sin(2 * np.pi * 100 * k) * 4) * 0.3 + bp(noise(4.0), 2500, 7000) * 0.06 * (lp(noise(4.0), 12) * 18).clip(0, 3)
 save("buzz", buzz, 0.3, loop=True)
+# --- added in 1.5 (appended so the sounds above stay byte-for-byte the same)
+glass = env(hp(noise(1.1), 2500), 0.001, 0.06) * 2.5
+for _ in range(26):                            # shards ringing as they land
+    at = int(rng.uniform(0.0, 0.5) ** 1.5 * SR); k = t(0.3); f = rng.uniform(2200, 8200)
+    ping = np.sin(2 * np.pi * f * k) * np.exp(-k * rng.uniform(18, 60)) * rng.uniform(0.2, 0.9)
+    glass[at:at + len(ping)] += ping[:len(glass) - at]
+save("glass", reverb(glass, 1.2, 0.22), 0.9)
+kn = np.zeros(int(1.5 * SR))
+for at in (0.0, 0.34, 0.72):
+    k = t(0.3); hit = env(lp(noise(0.3), 700), 0.002, 0.03) * 5 + np.sin(2 * np.pi * 118 * k) * np.exp(-k * 22)
+    kn[int(at * SR):int(at * SR) + len(hit)] += hit * rng.uniform(0.8, 1.0)
+save("knock", reverb(kn, 1.5, 0.3), 0.9)
+d = 2.6; k = t(d)
+wh = np.zeros(len(k))
+for centre in (900, 1700, 3100):               # breathy syllables without words
+    wh += bp(noise(d), centre * 0.8, centre * 1.2) * np.clip(lp(noise(d), 4.5) * 30, 0, 1.4)
+save("whisper", reverb(wh * np.sin(np.pi * k / d) ** 0.8, 1.6, 0.35), 0.8)
+d = 9.0; k = t(d)
+beat = np.zeros(len(k))
+for i in range(int(d / 0.3125)):               # pounding pulse under a scraping string cluster
+    at = int(i * 0.3125 * SR); b = t(0.28)
+    hit = np.sin(2 * np.pi * (74 - 110 * b) * b) * np.exp(-b * 17) * (1.0 if i % 4 == 0 else 0.55)
+    beat[at:at + len(hit)] += hit[:len(beat) - at]
+strings = sum(signal.sawtooth(2 * np.pi * f * k * (1 + 0.003 * np.sin(2 * np.pi * r * k))) for f, r in ((110, 5.1), (116.5, 6.3), (233, 4.7), (466, 7.9), (494, 6.9)))
+strings = bp(strings, 160, 2600) * (0.65 + 0.35 * np.sin(2 * np.pi * 1.6 * k) ** 2)
+save("chase", beat * 1.7 + strings * 0.16 + bp(noise(d), 3000, 6000) * 0.05 * np.sin(2 * np.pi * 0.4 * k) ** 2, 0.8, loop=True)
 print("audio done")

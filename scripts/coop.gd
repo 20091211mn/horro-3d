@@ -118,6 +118,13 @@ func host_event(from: int, kind: String, args: Array) -> void:
 				for other in net.players:
 					if other != 1 and other != from:
 						net.to_one(other, "door", [i, bool(args[1]), bool(args[2])])
+		"throw":
+			if not (args[0] as Vector3).is_finite() or not (args[1] as Vector3).is_finite():
+				return
+			var speed: Vector3 = (args[1] as Vector3).limit_length(20.0)
+			for other in net.players:
+				if other != from:
+					net.to_one(other, "thrown", [args[0], speed])
 		"noise":
 			game.monster.hear(args[0], clampf(float(args[1]), 0.0, 20.0))
 		"hid":
@@ -175,6 +182,10 @@ func client_event(kind: String, args: Array) -> void:
 			game.apply_panel(int(args[0]))
 		"door":
 			game.level.doors[int(args[0])].set_open(bool(args[1]), bool(args[2]))
+		"thrown":
+			Bottle.throw(game, args[0], args[1])
+		"scare":
+			game.play_scare(str(args[0]), args[1])
 		"say":
 			game.monster.voice_now(str(args[0]))
 		"sting":
