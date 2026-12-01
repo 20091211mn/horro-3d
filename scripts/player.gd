@@ -5,6 +5,9 @@ extends CharacterBody3D
 const WALK := 2.15
 const RUN := 4.1
 const EYE := 1.62
+const CROUCH_EYE := 1.02
+const SNEAK := 1.15
+const REFILL := 4.5          # seconds to fill the lungs again
 
 var game: Node
 var cam: Camera3D
@@ -23,6 +26,12 @@ var touch_move := Vector2.ZERO
 var touch_run := false
 var auto_move := Vector2.ZERO   # used by the automated tests
 var hidden := false
+var crouching := false       # low and slow: harder to spot, and furniture covers you
+var breath := 1.0            # air left while holding the breath
+var gasping := false         # ran out: must recover before holding it again
+var touch_breath := false
+var _held := false
+var _eye := EYE
 var locker: Node3D = null
 var frozen := false
 var downed := false        # co-op: waiting for a friend
@@ -119,6 +128,31 @@ func face(point: Vector3) -> void:
 	yaw = atan2(-d.x, -d.z)
 	pitch = atan2(d.y, Vector2(d.x, d.z).length())
 
+func toggle_crouch() -> void:
+	if hidden or downed or frozen:
+		return
+	crouching = not crouching
+	game.audio.play("step2", -22.0, 0.7)
+
+func holding_breath() -> bool:
+	return _held
+
+## Only while hidden. Running out of air ends in a gasp that can be heard.
+func _update_breath(delta: float) -> void:
+	var wants := hidden and not downed and (touch_breath or Input.is_physical_key_pressed(KEY_SPACE))
+	if gasping and breath >= 0.6:
+		gasping = false
+	_held = wants and not gasping
+	if _held:
+		breath = maxf(breath - delta / float(game.rules.breath), 0.0)
+		if breath <= 0.0:
+			_held = false
+			gasping = true
+			game.audio.play("breath", -2.0, 1.7)
+			game.gasped()
+	else:
+		breath = minf(breath + delta / REFILL, 1.0)
+
 func can_throw() -> bool:
 	return bottles > 0 and _throw_wait <= 0.0 and not (hidden or frozen or downed)
 
@@ -140,6 +174,7 @@ func enter_locker(node: Node3D) -> void:
 		return
 	game.report_hid(node)
 	hidden = true
+	crouching = false
 	locker = node
 	_outside = global_transform
 	global_position = node.global_position + node.global_transform.basis.z * 0.02
@@ -193,6 +228,9 @@ func _physics_process(delta: float) -> void:
 	if hidden or downed:
 		move = Vector2.ZERO
 	var wants_run := (Input.is_physical_key_pressed(KEY_SHIFT) or touch_run) and move.y < -0.2
+	if wants_run and crouching and not exhausted:
+		crouching = false        # running means standing up
+	_update_breath(delta)
 	if exhausted and stamina > 0.35:
 		exhausted = false
 	var running := wants_run and not exhausted
@@ -203,7 +241,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		stamina = minf(stamina + delta / 8.0, 1.0)
 	var dir := (global_transform.basis * Vector3(move.x, 0, move.y))
-	var want := dir * (RUN if running else WALK)
+	var want := dir * (RUN if running else (SNEAK if crouching else WALK))
 	velocity.x = move_toward(velocity.x, want.x, delta * 16.0)
 	velocity.z = move_toward(velocity.z, want.z, delta * 16.0)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * delta
@@ -217,12 +255,13 @@ func _physics_process(delta: float) -> void:
 	_bob += delta * hspeed * 3.1
 	if hspeed > 0.5 and prev > -0.92 and sin(_bob) <= -0.92:
 		_step_side += 1
-		game.audio.play("step%d" % (_step_side % 4), -8.0 if running else -16.0, randf_range(0.92, 1.08))
+		game.audio.play("step%d" % (_step_side % 4), -8.0 if running else (-27.0 if crouching else -16.0), randf_range(0.92, 1.08))
 		if running:
 			game.emit_noise(global_position, 11.0)
 	var amp := clampf(hspeed / RUN, 0.0, 1.0)
 	var breathing := sin(_t * (5.0 if exhausted else 1.6)) * (0.012 if exhausted else 0.004)
-	cam.position = Vector3(cos(_bob * 0.5) * 0.035 * amp, (0.42 if downed else (1.69 if hidden else EYE)) + sin(_bob) * 0.05 * amp + breathing, 0)
+	_eye = move_toward(_eye, CROUCH_EYE if crouching else EYE, delta * 3.2)
+	cam.position = Vector3(cos(_bob * 0.5) * 0.035 * amp, (0.42 if downed else (1.69 if hidden else _eye)) + sin(_bob) * 0.05 * amp + (0.0 if _held else breathing), 0)
 	if hidden:
 		cam.position.z = -0.17   # eyes just behind the louvres
 	shake = move_toward(shake, 0.0, delta * 1.4)

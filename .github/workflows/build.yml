@@ -61,6 +61,12 @@ jobs:
           timeout 600 "$GODOT" --headless --path . -- --run=extras --touch | tee extras.log
           grep -q "RESULT: 0 failure" extras.log
 
+      - name: Sneaking, breath, map and back button test
+        run: |
+          set -o pipefail
+          timeout 600 "$GODOT" --headless --path . -- --run=features --touch | tee features.log
+          grep -q "RESULT: 0 failure" features.log
+
       - name: Graphics presets test
         run: |
           set -o pipefail

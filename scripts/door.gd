@@ -39,6 +39,7 @@ func set_open(value: bool, fast := false) -> void:
 	is_open = value
 	leaf.collision_layer = 4      # a swinging door never shoves or traps anybody
 	_settling = true
+	_side = 0.0
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
@@ -48,15 +49,29 @@ func set_open(value: bool, fast := false) -> void:
 
 var _angle := 0.0
 var _settling := false
+var _side := 0.0           # which face somebody in the way is being eased towards
 
-## Turns solid again once it has stopped and nobody is standing where it is.
-func _physics_process(_delta: float) -> void:
+## Turns solid again as soon as it has stopped. Anyone left standing where it stopped is
+## eased out to their own side first, so a door can never be walked through.
+func _physics_process(delta: float) -> void:
 	if not _settling or (_tween and _tween.is_running()):
 		return
-	if game.player and blocks(game.player.global_position):
+	var me: Player = game.player
+	if me and not me.hidden and blocks(me.global_position):
+		_ease_aside(me, delta)
 		return
 	leaf.collision_layer = 5
 	_settling = false
+
+func _ease_aside(me: Player, delta: float) -> void:
+	var local := leaf.to_local(Vector3(me.global_position.x, leaf.global_position.y, me.global_position.z))
+	if _side == 0.0:
+		_side = -1.0 if local.z < 0.0 else 1.0
+	var out := leaf.global_basis.z * _side
+	out.y = 0.0
+	var hit := me.move_and_collide(out.normalized() * delta * 1.3)
+	if hit and hit.get_normal().dot(out) < -0.5:
+		_side = -_side       # a wall is there: leave by the other face
 
 ## Would a person standing here overlap the leaf?
 func blocks(at: Vector3) -> bool:

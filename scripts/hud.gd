@@ -136,7 +136,7 @@ func _process(delta: float) -> void:
 	var t := ""
 	if game.state == "play":
 		if p.hidden:
-			t = "[E] الخروج من الخزانة"
+			t = "[E] الخروج من الخزانة     [مسافة] حبس النفس  %d%%" % roundi(p.breath * 100.0)
 		elif p.target:
 			t = "[E]  " + p.target.get_prompt()
 	prompt.text = "" if touch.visible else t      # on phones the hand says it
@@ -248,6 +248,26 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if crowded:
 			b.custom_minimum_size.y = 48 if packed else 52
+	root.move_child(fade, -1)
+
+## The evacuation plan from the corridor wall, with "you are here".
+func show_map(buttons: Array) -> void:
+	close_screen()
+	screen = _full(Control.new(), root)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0, 0, 0.82)
+	_full(bg, screen)
+	var view := MapView.new()
+	view.game = game
+	_full(view, screen)
+	for entry in buttons:
+		var b := _button(screen, entry[0], entry[1])
+		b.custom_minimum_size = Vector2(300, 52)
+		b.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		b.offset_left = -150
+		b.offset_right = 150
+		b.offset_top = -62
+		b.offset_bottom = -10
 	root.move_child(fade, -1)
 
 ## Small grey line at the bottom of the current screen.

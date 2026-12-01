@@ -21,6 +21,7 @@ var _dark_left := 0.0        # a scare has put the lamps out
 var _dark_total := 0.0
 var lights: Array[Dictionary] = []
 var lockers: Array[Node3D] = []
+var plan: Array = []         # wall pieces [from, to] seen from above, for the map
 var panel_slots: Array[StandardMaterial3D] = []
 var panel_fuses: Array[Node3D] = []
 var exit_sign_mat: StandardMaterial3D
@@ -86,6 +87,12 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 			Build.box(self, size, pos, m, Vector3.ZERO, 0.004)
 		var full := Vector3(length, height, T) if along_x else Vector3(T, height, length)
 		solid(full, Vector3(mid, y, at) if along_x else Vector3(at, y, mid), 0)
+	var edge := from
+	for o in openings + [to + 0.65]:
+		var stop: float = minf(o - 0.65, to)
+		if stop > edge:
+			plan.append([Vector2(edge, at), Vector2(stop, at)] if along_x else [Vector2(at, edge), Vector2(at, stop)])
+		edge = o + 0.65
 	for o in openings:
 		_door_frame(along_x, at, o)
 

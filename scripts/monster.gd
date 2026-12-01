@@ -22,6 +22,11 @@ var _growl_cd := 0.0
 var prey: Node3D = null       # Player (this device) or Survivor (a friend over LAN)
 var _rest := 0.0              # co-op: pause after catching someone
 var stun := 0.0               # reeling after a bottle to the head
+var heard := 0.0              # how sure it is that somebody is breathing inside a locker
+var checking: Node3D = null   # the locker it has decided to listen at
+var _linger := 0.0
+const EARSHOT := 2.1
+const LINGER := 3.2           # shorter than the lungs of every difficulty
 
 func setup(game_ref: Node) -> void:
 	game = game_ref
@@ -39,6 +44,8 @@ func vanish() -> void:
 	stun = 0.0
 	path = PackedVector3Array()    # never walk an old route from a new place
 	path_i = 0
+	heard = 0.0
+	checking = null
 	state = State.DORMANT
 	prey = null
 	model.staring = false
@@ -151,6 +158,8 @@ func can_see(p: Node3D) -> bool:
 	if state == State.CHASE:
 		sight = 15.0
 	sight *= game.rules.sight
+	if p.crouching and state != State.CHASE:
+		sight *= 0.6
 	if dist > sight:
 		return false
 	if dist > 2.2 and state != State.CHASE:
@@ -222,7 +231,10 @@ func _physics_process(delta: float) -> void:
 
 	if _look_around():
 		var dist := global_position.distance_to(prey.global_position)
-		seen_time += delta * (3.0 if dist < 3.5 else 1.0)
+		var quick := 3.0 if dist < 3.5 else 1.0
+		if prey.crouching and dist > 2.2:
+			quick *= 0.6
+		seen_time += delta * quick
 		if seen_time > float(game.rules.notice) and state != State.CHASE:
 			state = State.CHASE
 			knows_locker = null
@@ -256,10 +268,19 @@ func _physics_process(delta: float) -> void:
 				speed = 0.0
 				state = State.SEARCH
 				timer = 6.0
+				_maybe_check()
 		State.SEARCH:
 			speed = game.rules.walk
 			timer -= delta
-			if _follow(delta, speed):
+			if checking:
+				timer = maxf(timer, 0.5)
+				if _follow(delta, speed):
+					speed = 0.0
+					_face(checking.global_position, delta)
+					_linger -= delta
+					if _linger <= 0.0:
+						checking = null
+			elif _follow(delta, speed):
 				var o := Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 				_go(global_position + o)
 			if timer <= 0.0:
@@ -281,6 +302,13 @@ func _physics_process(delta: float) -> void:
 				if lost_time > 4.5 or (arrived and lost_time > 1.2):
 					state = State.SEARCH
 					timer = 7.0
+					_maybe_check()
+
+	if state != State.SEARCH:
+		checking = null
+	_listen(delta)
+	if state == State.CATCH:
+		return
 
 	var closest := INF
 	for t in game.targets():
@@ -291,6 +319,60 @@ func _physics_process(delta: float) -> void:
 	if state != State.CATCH:
 		model.gait = 0.0 if speed <= 0.0 else (2.0 if state == State.CHASE else clampf(speed / 1.2, 0.6, 1.2))
 		model.reach = 1.0 if state == State.CHASE and closest < 5.0 else (0.45 if state == State.CHASE else 0.0)
+
+## Part of a search: walk up to the nearest locker and stand there listening. It does not
+## know whether anybody is inside.
+func check_locker(locker: Node3D) -> void:
+	checking = locker
+	_linger = LINGER
+	_go(locker.global_position + locker.global_transform.basis.z * 0.95)
+
+func _maybe_check() -> void:
+	if randf() >= float(game.rules.check):
+		return
+	var best: Node3D = null
+	for l in game.level.lockers:
+		var d: float = global_position.distance_to(l.global_position)
+		if d < 6.0 and (best == null or d < global_position.distance_to(best.global_position)):
+			best = l
+	if best:
+		check_locker(best)
+
+## Somebody breathing in a locker close by gives themselves away, unless they hold it.
+func _listen(delta: float) -> void:
+	if state == State.CHASE:
+		heard = 0.0
+		return
+	var noisy: Node3D = null
+	for t in game.targets():
+		if t.hidden and not t.holding_breath() and global_position.distance_to(t.global_position) < EARSHOT and can_reach(t):
+			noisy = t
+	if noisy == null:
+		heard = maxf(heard - delta * 0.7, 0.0)
+		return
+	heard += delta
+	if heard >= float(game.rules.ear):
+		heard = 0.0
+		_catch(noisy)
+
+## A gasp for air carries a few metres.
+func hear_gasp(who: Node3D) -> void:
+	if state in [State.DORMANT, State.GLIMPSE, State.CHASE, State.CATCH]:
+		return
+	if global_position.distance_to(who.global_position) < 4.0 and can_reach(who):
+		heard = float(game.rules.ear) * 0.7
+		var inside: Node3D = null
+		for l in game.level.lockers:
+			if inside == null and l.global_position.distance_to(who.global_position) < 0.8:
+				inside = l
+		if inside:
+			state = State.SEARCH
+			timer = 5.0
+			check_locker(inside)
+
+func _face(point: Vector3, delta: float) -> void:
+	var to := point - global_position
+	rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), minf(delta * 5.0, 1.0))
 
 ## Co-op: after a catch the hunter slips away for a while so friends can help.
 func _tick_rest(delta: float) -> void:

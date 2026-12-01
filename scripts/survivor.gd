@@ -9,6 +9,9 @@ var game: Node
 var peer := 0
 var number := 2
 var hidden := false
+var crouching := false
+var breathless := false      # holding their breath in a locker
+var _low := 0.0
 var downed := false
 var immune := false
 var torch_on := false
@@ -94,7 +97,10 @@ func _pose(bone: String, x: float, y := 0.0, z := 0.0) -> void:
 	skel.set_bone_pose_rotation(_ids[bone], Quaternion.from_euler(Vector3(x, y, z)))
 
 func eye_position() -> Vector3:
-	return global_position + Vector3(0, 0.35 if downed else 1.6, 0)
+	return global_position + Vector3(0, 0.35 if downed else (1.02 if crouching else 1.6), 0)
+
+func holding_breath() -> bool:
+	return breathless
 
 func flashlight_on() -> bool:
 	return torch_on
@@ -109,6 +115,8 @@ func apply_state(pos: Vector3, y: float, p: float, flags: int) -> void:
 	hidden = flags & 2 != 0
 	downed = flags & 4 != 0
 	immune = flags & 8 != 0
+	crouching = flags & 16 != 0
+	breathless = flags & 32 != 0
 	_refresh()
 
 func _refresh() -> void:
@@ -118,7 +126,7 @@ func _refresh() -> void:
 	_tag.text = "لاعب %d" % number + ("\nيحتاج إلى مساعدة!" if downed else "")
 	_tag.modulate = Color(1.0, 0.35, 0.25) if downed else Color(0.85, 0.9, 0.82, 0.75)
 	_tag.no_depth_test = downed          # a fallen friend can be found through walls
-	_tag.position.y = 0.95 if downed else 2.03
+	_tag.position.y = 0.95 if downed else (1.5 if crouching else 2.03)
 	revive.collision_layer = 4 if downed else 0
 
 func _process(delta: float) -> void:
@@ -136,16 +144,17 @@ func _process(delta: float) -> void:
 	var swing := sin(_phase)
 	var hold := 1.0 if torch_on and not downed else 0.0
 	var breathe := sin(_t * 1.7) * 0.012
-	_pose("spine", -0.07 * m + breathe)
+	_low = move_toward(_low, 1.0 if crouching and not downed else 0.0, delta * 4.0)
+	_pose("spine", -0.07 * m - 0.45 * _low + breathe)
 	_pose("chest", breathe, swing * 0.07 * m)
 	_pose("neck", pitch * 0.25 + 0.04 * m)
 	_pose("head", pitch * 0.4, -swing * 0.05 * m)
 	for side in [[".L", 1.0], [".R", -1.0]]:
 		var leg: float = swing * side[1]
-		_pose("thigh" + side[0], leg * 0.48 * m)
+		_pose("thigh" + side[0], leg * 0.48 * m * (1.0 - 0.45 * _low) + 1.05 * _low)
 		# the knee folds while the leg swings forward, and only ever backwards
-		_pose("shin" + side[0], -maxf(cos(_phase) * side[1], 0.0) * 0.95 * m - 0.05)
-		_pose("foot" + side[0], maxf(-leg, 0.0) * 0.2 * m)
+		_pose("shin" + side[0], -maxf(cos(_phase) * side[1], 0.0) * 0.95 * m * (1.0 - 0.5 * _low) - 0.05 - 1.75 * _low)
+		_pose("foot" + side[0], maxf(-leg, 0.0) * 0.2 * m + 0.7 * _low)
 	_pose("upperarm.L", -swing * 0.34 * m, 0.0, breathe)
 	_pose("forearm.L", 0.16 + maxf(-swing, 0.0) * 0.35 * m)
 	_pose("upperarm.R", lerpf(swing * 0.34 * m, 0.28 + pitch * 0.55, hold))
@@ -158,4 +167,5 @@ func _process(delta: float) -> void:
 		_body.position = Vector3(0, 0.16, -0.85)
 	else:
 		_body.rotation.x = 0.0
-		_body.position = Vector3(0, -0.025 * m * absf(cos(_phase)), 0)
+		_body.position = Vector3(0, -0.025 * m * absf(cos(_phase)) - 0.43 * _low, 0)
+	_torch.position.y = 1.25 - 0.45 * _low

@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 	_send_t = 0.05
 	var p: Player = game.player
 	var fallen: bool = p.downed or game.state == "caught"
-	var flags := int(p.flashlight_on()) | int(p.hidden) << 1 | int(fallen) << 2 | int(p.immune()) << 3
+	var flags := int(p.flashlight_on()) | int(p.hidden) << 1 | int(fallen) << 2 | int(p.immune()) << 3 | int(p.crouching) << 4 | int(p.holding_breath()) << 5
 	net.send_player_state(p.global_position, p.yaw, p.pitch, flags)
 	if net.is_host:
 		net.send_monster_state(m.global_position, m.rotation.y, m.state, m.model.gait, m.model.reach, m.visible)
@@ -127,6 +127,10 @@ func host_event(from: int, kind: String, args: Array) -> void:
 					net.to_one(other, "thrown", [args[0], speed])
 		"noise":
 			game.monster.hear(args[0], clampf(float(args[1]), 0.0, 20.0))
+		"gasp":
+			var who: Node3D = game.player if from == 1 else survivors.get(from)
+			if who:
+				game.monster.hear_gasp(who)
 		"hid":
 			var i := int(args[0])
 			var who: Node3D = game.player if from == 1 else survivors.get(from)

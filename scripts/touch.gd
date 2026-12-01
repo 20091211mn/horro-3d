@@ -9,6 +9,8 @@ var stick_origin := Vector2.ZERO
 var stick_pos := Vector2.ZERO
 var look_id := -1
 var running := false
+var breath_id := -1           # the finger that is holding the breath
+var _font: Font
 const R := 100.0
 const RUN_AT := 1.55          # push the thumb this far past the ring to run
 const TORCH_WIDTH := 150.0
@@ -26,6 +28,7 @@ func _ready() -> void:
 	_torch_icon = load("res://assets/ui/flashlight.png")
 	_hand_icon = load("res://assets/ui/hand.png")
 	_bottle_icon = load("res://assets/ui/bottle.png")
+	_font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 ## How far the right-hand controls must move in to stay clear of a notch or camera island.
@@ -48,7 +51,11 @@ func _buttons() -> Dictionary:
 	var d := {"pause": [Vector2(edge - 58, 52), 42.0]}
 	if me.downed:
 		return d
-	if me.has_torch:
+	if me.hidden:
+		d["breath"] = [Vector2(edge - 150, s.y * 0.74), 82.0]
+	else:
+		d["crouch"] = [Vector2(edge - 250, s.y - 82), 48.0]
+	if me.has_torch and not me.hidden:      # no light from inside a locker
 		d["torch"] = [Vector2(edge - 112, s.y * 0.47), 74.0]
 	if me.bottles > 0 and not me.hidden:
 		d["bottle"] = [Vector2(edge - 96, s.y * 0.76), 58.0]
@@ -76,24 +83,36 @@ func reset() -> void:
 	look_id = -1
 	running = false
 	_tap = {}
+	breath_id = -1
 	if game and game.player:
+		game.player.touch_breath = false
 		game.player.touch_move = Vector2.ZERO
 		game.player.touch_run = false
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		reset()
+
 func _input(event: InputEvent) -> void:
 	if not visible or game.state != "play":
+		if event is InputEventScreenTouch and not event.pressed:
+			_release(event.index)
 		return
 	if event is InputEventScreenTouch:
 		var p: Vector2 = event.position
 		if event.pressed:
 			var buttons := _buttons()
-			for key in ["pause", "torch"]:
+			for key in ["pause", "torch", "crouch"]:
 				if buttons.has(key) and p.distance_to(buttons[key][0]) < buttons[key][1]:
-					if key == "torch":
-						game.player.toggle_torch()
-					else:
-						game.pause()
+					match key:
+						"torch": game.player.toggle_torch()
+						"crouch": game.player.toggle_crouch()
+						_: game.pause()
 					return
+			if buttons.has("breath") and p.distance_to(buttons["breath"][0]) < buttons["breath"][1]:
+				breath_id = event.index      # held for as long as the finger stays down
+				game.player.touch_breath = true
+				return
 			# a short tap on the hand uses it (or on the bottle throws it);
 			# dragging from there still looks around
 			var on_item := ""
@@ -117,13 +136,7 @@ func _input(event: InputEvent) -> void:
 						game.player.throw_bottle()
 					else:
 						game.player.interact()
-			if event.index == stick_id:
-				stick_id = -1
-				running = false
-				game.player.touch_move = Vector2.ZERO
-				game.player.touch_run = false
-			if event.index == look_id:
-				look_id = -1
+			_release(event.index)
 	elif event is InputEventScreenDrag:
 		if event.index == stick_id:
 			var raw: Vector2 = event.position - stick_origin
@@ -134,6 +147,19 @@ func _input(event: InputEvent) -> void:
 			game.player.touch_run = running
 		elif event.index == look_id:
 			game.player.look_delta += event.relative * 0.0052
+
+func _release(finger: int) -> void:
+	_tap.erase(finger)
+	if finger == stick_id:
+		stick_id = -1
+		running = false
+		game.player.touch_move = Vector2.ZERO
+		game.player.touch_run = false
+	if finger == look_id:
+		look_id = -1
+	if finger == breath_id:
+		breath_id = -1
+		game.player.touch_breath = false
 
 func _process(delta: float) -> void:
 	if not visible:
@@ -157,6 +183,10 @@ func _draw() -> void:
 		_draw_torch(buttons["torch"][0])
 	if buttons.has("bottle"):
 		_draw_bottle(buttons["bottle"][0])
+	if buttons.has("crouch"):
+		_draw_crouch(buttons["crouch"][0])
+	if buttons.has("breath"):
+		_draw_breath(buttons["breath"][0])
 	if _hand_alpha > 0.0:
 		var size := Vector2(66, 66.0 * _hand_icon.get_height() / _hand_icon.get_width())
 		_soft_disc(_hand_at, 54.0, 0.42 * _hand_alpha)      # so it reads against pale walls too
@@ -167,6 +197,29 @@ func _draw() -> void:
 	for x in [-9.0, 3.0]:
 		draw_rect(Rect2(at + Vector2(x - 1, -14), Vector2(8, 28)), Color(0, 0, 0, _a(0.35)))
 		draw_rect(Rect2(at + Vector2(x, -13), Vector2(6, 26)), Color(1, 1, 1, _a(0.72)))
+
+## Two chevrons: down to duck, up to stand again.
+func _draw_crouch(at: Vector2) -> void:
+	var low: bool = game.player.crouching
+	_soft_disc(at, 42.0, _a(0.3))
+	draw_arc(at, 33.0, 0, TAU, 48, Color(1, 1, 1, _a(0.4 if low else 0.18)), 2.0 if low else 1.5, true)
+	var way := -1.0 if low else 1.0
+	for y in [-9.0, 5.0]:
+		draw_polyline(PackedVector2Array([at + Vector2(-13, (y - 3.0) * way), at + Vector2(0, (y + 7.0) * way), at + Vector2(13, (y - 3.0) * way)]),
+			Color(1, 1, 1, _a(0.85 if low else 0.55)), 3.5, true)
+
+## Hold to hold your breath; the ring is the air that is left.
+func _draw_breath(at: Vector2) -> void:
+	var me: Player = game.player
+	var holding := me.holding_breath()
+	_soft_disc(at, 74.0, _a(0.55))
+	draw_arc(at, 56.0, 0, TAU, 64, Color(1, 1, 1, _a(0.16)), 5.0, true)
+	draw_arc(at, 56.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(me.breath, 0.01), 64,
+		Color(0.75, 0.88, 1.0, _a(0.8)) if me.breath > 0.3 else Color(1.0, 0.4, 0.3, _a(0.85)), 5.0, true)
+	if holding:
+		draw_circle(at, 48.0, Color(1, 1, 1, _a(0.1)), true, -1.0, true)
+	var text := "التقط نفسك" if me.gasping else "احبس نفسك"
+	draw_string(_font, at + Vector2(-70, 7), text, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, Color(1, 1, 1, _a(0.9 if holding else 0.7)))
 
 ## The chosen button strength applied to an opacity.
 func _a(alpha: float) -> float:

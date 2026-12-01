@@ -7,14 +7,15 @@ const NAMES := ["سهل", "عادي", "كابوس"]
 
 ## sight / hearing multipliers, hunter speeds, seconds of eye contact before it charges,
 ## seconds a battery lasts, seconds before it wakes on its own, bottles in the building,
-## seconds between scares
+## seconds between scares, seconds a held breath lasts, seconds of breathing it needs to hear
+## someone in a locker, chance that a search includes the nearest locker
 const LEVELS := [
 	{"sight": 0.75, "hear": 0.75, "walk": 0.92, "hunt": 1.5, "sprint": 2.9, "notice": 0.95,
-		"battery": 480.0, "dormant": 210.0, "bottles": 7, "scare": Vector2(55, 95)},
+		"battery": 480.0, "breath": 9.0, "ear": 2.4, "check": 0.35, "dormant": 210.0, "bottles": 7, "scare": Vector2(55, 95)},
 	{"sight": 1.0, "hear": 1.0, "walk": 1.05, "hunt": 1.7, "sprint": 3.25, "notice": 0.55,
-		"battery": 330.0, "dormant": 150.0, "bottles": 5, "scare": Vector2(40, 75)},
+		"battery": 330.0, "breath": 7.5, "ear": 1.6, "check": 0.55, "dormant": 150.0, "bottles": 5, "scare": Vector2(40, 75)},
 	{"sight": 1.2, "hear": 1.3, "walk": 1.2, "hunt": 1.95, "sprint": 3.55, "notice": 0.38,
-		"battery": 240.0, "dormant": 90.0, "bottles": 3, "scare": Vector2(28, 55)},
+		"battery": 240.0, "breath": 6.0, "ear": 1.1, "check": 0.75, "dormant": 90.0, "bottles": 3, "scare": Vector2(28, 55)},
 ]
 
 ## One fuse per room, as the doctor's note says: his office, the morgue, the operating room.

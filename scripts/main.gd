@@ -59,6 +59,8 @@ var _quiet := 99.0                  # seconds since the last chase
 var updater: Updater
 var auto_update := true             # look for a newer build when the game opens
 var _menu_view: Control             # the screen showing the main menu, if it is up
+var _pause_view: Control            # the first page of the pause menu, if it is up
+var _hid_before := false            # the locker hint has been shown
 var _update_view: Control           # the screen showing the updates page, if it is up
 var _update_back := Callable()
 static var _known := {}             # what the last check found, kept across level reloads
@@ -516,7 +518,7 @@ func _join_room(ip: String) -> void:
 		return
 	_lan_screen = "connecting"
 	hud.show_screen("جارٍ الاتصال...", "\u2066%s\u2069" % ip, [["إلغاء", show_lan]], 0.72)
-	get_tree().create_timer(8.0).timeout.connect(func() -> void:
+	later(8.0, func() -> void:
 		if _lan_screen == "connecting" and net.players.is_empty():
 			show_lan("لم يتم العثور على غرفة في هذا العنوان"))
 
@@ -605,6 +607,9 @@ func door_used(door: Door) -> void:
 
 func report_hid(locker: Node3D) -> void:
 	stats.hides += 1
+	if not _hid_before:
+		_hid_before = true
+		hud.say("إذا اقترب منك " + ("اضغط مطولاً على «احبس نفسك»" if use_touch else "اضغط مطولاً على المسافة لتحبس نفسك"), 5.0)
 	if coop:
 		net.to_host("hid", [level.lockers.find(locker)])
 	else:
@@ -681,9 +686,50 @@ func start() -> void:
 	create_tween().tween_property(hud.fade, "color:a", 0.0, 2.5)
 	hud.say("استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.  (%s)" % Rules.NAMES[round_level], 6.0)
 	if use_touch:
-		get_tree().create_timer(7.0, false).timeout.connect(func() -> void:
+		later(7.0, func() -> void:
 			if state == "play" and coop == null and not player.has_torch:
 				hud.say("ضع إبهامك يسار الشاشة لتمشي، وادفعه بعيداً لتجري", 5.0))
+
+## A delayed call that stops with the pause and disappears with the level, so a restart
+## can never be reached by something left over from the last round.
+func later(seconds: float, what: Callable) -> void:
+	var t := Timer.new()
+	t.one_shot = true
+	t.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(t)
+	t.timeout.connect(what)
+	t.timeout.connect(t.queue_free)
+	t.start(seconds)
+
+func gasped() -> void:
+	buzz(90)
+	if coop and not net.is_host:
+		net.to_host("gasp")
+	elif monster:
+		monster.hear_gasp(player)
+
+## The phone's back button steps back one screen; only the main menu leaves the game.
+func go_back() -> void:
+	match state:
+		"play":
+			pause()
+		"note":
+			hud.close_note()
+		"pause":
+			if _pause_view != null and hud.screen == _pause_view:
+				resume()
+			else:
+				_pause_screen()
+		"menu":
+			if _menu_view != null and hud.screen == _menu_view:
+				_mark("ok")
+				if not test_mode:
+					get_tree().quit()
+			else:
+				show_menu()
+
+func show_map() -> void:
+	hud.show_map([["رجوع", _pause_screen]])
 
 func capture_mouse() -> void:
 	if not use_touch and not test_mode:
@@ -702,7 +748,7 @@ func pause() -> void:
 	_pause_screen()
 
 func _pause_screen() -> void:
-	var buttons: Array = [["متابعة", resume], ["الإعدادات", func() -> void: show_settings(_pause_screen)]]
+	var buttons: Array = [["متابعة", resume], ["خريطة المستشفى", show_map], ["الإعدادات", func() -> void: show_settings(_pause_screen)]]
 	if coop == null:
 		buttons.append(["إعادة من البداية", restart])
 		buttons.append(["القائمة الرئيسية", to_menu])
@@ -710,11 +756,12 @@ func _pause_screen() -> void:
 		if net.is_host:
 			buttons.append(["إعادة الجولة للجميع", net.start_match])
 		buttons.append(["مغادرة الغرفة", leave_coop])
-	var help := "الحركة: WASD    الجري: Shift    التفاعل: E    المصباح: F    رمي زجاجة: G" if not use_touch else "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر"
+	var help := "الحركة: WASD   الجري: Shift   الانحناء: C   التفاعل: E   المصباح: F   الزجاجة: G   الخريطة: M" if not use_touch else "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر"
 	help = hud.objective.text + "\n" + help
 	if coop:
 		help += "\nانتبه: اللعبة لا تتوقف في اللعب الجماعي"
 	hud.show_screen("استراحة", help, buttons, 0.72)
+	_pause_view = hud.screen
 
 func resume() -> void:
 	get_tree().paused = false
@@ -756,6 +803,13 @@ func _unhandled_input(event: InputEvent) -> void:
 					player.toggle_torch()
 			KEY_G:
 				player.throw_bottle()
+			KEY_C, KEY_CTRL:
+				if state == "play":
+					player.toggle_crouch()
+			KEY_M:
+				if state == "play":
+					pause()
+					show_map()
 			KEY_ESCAPE, KEY_P:
 				if state == "play":
 					pause()
@@ -769,9 +823,10 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_mark("ok")     # leaving the app on purpose is not a crash
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST or (what == NOTIFICATION_APPLICATION_PAUSED):
-		if state == "play":
-			pause()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+	elif what == NOTIFICATION_APPLICATION_PAUSED and state == "play":
+		pause()
 
 func emit_noise(pos: Vector3, radius: float) -> void:
 	if coop and not net.is_host:
@@ -853,7 +908,7 @@ func apply_pickup(id: int, by: int, mine: bool) -> void:
 			if not player.downed:
 				hud.say(("فيوز (%d من 3)" if mine else "وجد زميلك فيوزاً (%d من 3)") % found, 3.0)
 			if found == 1:
-				get_tree().create_timer(1.6, false).timeout.connect(func() -> void:
+				later(1.6, func() -> void:
 					if hunting:
 						monster.activate()
 					if not player.downed:
@@ -1036,7 +1091,7 @@ func _catch_scene(delta: float) -> void:
 		state = "over"
 		hud.fade.color = Color(0, 0, 0, 1)
 		release_mouse()
-		hud.show_screen("أمسك بك", "استمع إلى أنفاسه، واستخدم الخزائن والزجاجات.\n\nالمستوى: %s   ·   صمدت: %s   ·   الفيوزات: %d من 3" % [Rules.NAMES[round_level], clock(run_time), found],
+		hud.show_screen("أمسك بك", "انحنِ لتتسلل، واحبس نفسك في الخزانة، وشتّته بالزجاجات.\n\nالمستوى: %s   ·   صمدت: %s   ·   الفيوزات: %d من 3" % [Rules.NAMES[round_level], clock(run_time), found],
 			[["حاول مجدداً", restart], ["القائمة الرئيسية", to_menu]], 1.0, Color(0.75, 0.08, 0.05))
 		hud.fade.color = Color(0, 0, 0, 0)
 

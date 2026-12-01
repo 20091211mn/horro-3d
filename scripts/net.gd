@@ -7,7 +7,7 @@ const GAME_PORT := 47815
 const DISCOVERY_PORT := 47816
 const QUERY := "NIGHTSHIFT?"
 const REPLY := "NIGHTSHIFT!"
-const PROTOCOL := 2
+const PROTOCOL := 3
 const MAX_PLAYERS := 4
 
 signal lobby_changed

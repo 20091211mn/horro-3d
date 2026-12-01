@@ -154,17 +154,20 @@ func doors(p: Player) -> void:
 	await tick(6)
 	check(p.target != door.leaf, "turning your back on a door does not offer it")
 
-	door.set_open(true, true)
-	await tick(70)
-	p.global_position = Vector3(0.0, 0.02, 2.0)
-	var stood := p.global_position
-	door.set_open(false, true)
-	await tick(70)
-	check(Vector2(p.global_position.x - stood.x, p.global_position.z - stood.z).length() < 0.05, "a closing door does not shove the player")
-	check(door.leaf.collision_layer == 4, "it stays passable while someone is in its way")
-	p.global_position = Vector3(0.0, 0.02, 3.4)
-	await tick(6)
-	check(door.leaf.collision_layer == 5, "and turns solid once they step away")
+	# closed on somebody standing against it: they are eased to their side and cannot pass
+	for side in [-1.0, 1.0]:
+		door.set_open(true, true)
+		await tick(70)
+		p.global_position = Vector3(0.0, 0.02, 2.0 + side * 0.12)
+		door.set_open(false, true)
+		await tick(110)
+		check(door.leaf.collision_layer == 5, "a door closed on somebody turns solid (side %d)" % int(side))
+		check((p.global_position.z - 2.0) * side > 0.28, "after easing them to their own side (z %.2f)" % p.global_position.z)
+		p.face(Vector3(0.0, 1.5, 2.0 - side * 3.0))
+		p.auto_move = Vector2(0, -1)
+		await tick(90)
+		p.auto_move = Vector2.ZERO
+		check((p.global_position.z - 2.0) * side > 0.2, "and it cannot be walked through (z %.2f)" % p.global_position.z)
 
 	var good := 0
 	var total := 0
