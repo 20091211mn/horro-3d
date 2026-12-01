@@ -5,8 +5,26 @@ extends "res://tests/extras.gd"
 var _server := TCPServer.new()
 var _routes := {}                      # path -> [status line, bytes, announced length]
 var _peers: Array[StreamPeerTCP] = []
+var _sending: Array = []               # [peer, bytes still to go, close afterwards]
+
+## Feeds the open answers a little at a time: the game's download runs on this same thread,
+## so a call that waited until everything was sent could wait for ever.
+func _pump() -> void:
+	for job in _sending.duplicate():
+		var peer: StreamPeerTCP = job[0]
+		peer.poll()
+		if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			_sending.erase(job)
+			continue
+		var rest: PackedByteArray = job[1]
+		if not rest.is_empty():
+			var sent: Array = peer.put_partial_data(rest.slice(0, 262144))
+			job[1] = rest.slice(int(sent[1]))
+		elif job[2]:
+			_sending.erase(job)
 
 func _process(_delta: float) -> void:
+	_pump()
 	while _server.is_listening() and _server.is_connection_available():
 		_peers.append(_server.take_connection())
 	for peer in _peers.duplicate():
@@ -17,10 +35,11 @@ func _process(_delta: float) -> void:
 		var path := ask.get_slice(" ", 1)
 		var r: Array = _routes.get(path, ["404 Not Found", "missing".to_utf8_buffer(), -1])
 		var length: int = r[2] if r[2] >= 0 else (r[1] as PackedByteArray).size()
-		peer.put_data(("HTTP/1.1 %s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [r[0], length]).to_utf8_buffer())
-		peer.put_data(r[1])
-		if r[2] < 0:          # a route with a false length stays open: a stalled download
-			_peers.erase(peer)
+		var answer := ("HTTP/1.1 %s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [r[0], length]).to_utf8_buffer()
+		answer.append_array(r[1])
+		# a route with a false length is never finished: a stalled download
+		_sending.append([peer, answer, r[2] < 0])
+		_peers.erase(peer)
 
 func until(what: Callable, seconds := 20.0) -> bool:
 	var stop := Time.get_ticks_msec() + int(seconds * 1000)
@@ -78,7 +97,7 @@ func _run() -> void:
 	u.source = u.release + "version.json"
 	u.here = {"version": "1.9", "build": 20, "key": "", "base": "abcd"}
 	var payload := PackedByteArray()
-	payload.resize(3_000_000)
+	payload.resize(12_000_000)
 	for i in payload.size():
 		payload[i] = (i * 31 + i / 977) % 256
 	var file: String = "/" + Updater.PATCHES[Updater.platform()]
@@ -115,7 +134,7 @@ func _run() -> void:
 	game.go_back()
 	check(u.status == Updater.AVAILABLE and leftovers().is_empty(), "the back button cancels cleanly")
 
-	_peers.clear()
+	_sending.clear()
 	_routes[file] = ["200 OK", payload, -1]
 	game.show_updates(game.show_menu)
 	await fetch()
