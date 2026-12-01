@@ -195,6 +195,11 @@ func device_line() -> String:
 	return "v%s  ·  %s  ·  %s" % [Updater.local_info().version,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
 
+## What the phone controls are doing, for a screenshot of the pause menu.
+func touch_line() -> String:
+	var size := DisplayServer.window_get_size()
+	return "أزرار اللمس: %d  ·  \u2066%dx%d\u2069" % [hud.touch.shown_count() if hud.touch.visible else 0, size.x, size.y]
+
 ## The mobile renderer has no ambient occlusion / fog glow, so it needs a little more light.
 func _exposure() -> float:
 	var boost := 1.0 if RenderingServer.get_current_rendering_method() == "forward_plus" else 1.25
@@ -788,6 +793,7 @@ func _pause_screen() -> void:
 	if coop:
 		help += "\nانتبه: اللعبة لا تتوقف في اللعب الجماعي"
 	hud.show_screen("استراحة", help, buttons, 0.72)
+	hud.footer(device_line() + ("  ·  " + touch_line() if use_touch else ""))
 	_pause_view = hud.screen
 
 func resume() -> void:

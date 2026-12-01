@@ -10,26 +10,26 @@ var stick_pos := Vector2.ZERO
 var look_id := -1
 var running := false
 var breath_id := -1           # the finger that is holding the breath
-var _font: Font
 const R := 100.0
 const RUN_AT := 1.55          # push the thumb this far past the ring to run
 const TORCH_WIDTH := 150.0
-var _torch_icon: Texture2D
-var _hand_icon: Texture2D
-var _bottle_icon: Texture2D
+const ART := "res://assets/ui/touch/"
+const ART_SCALE := 2.0
+const BAR := 96.0
 var _strength := 1.0
+var _layer: Control           # everything shown, hidden as one outside play
+var pieces := {}              # name -> the picture of it
+var _breath_text: Label
+var _breath_back: ColorRect
+var _breath_air: ColorRect
 var _hand_at := Vector2.ZERO
 var _hand_alpha := 0.0
 var _tap := {}                # finger -> where and when it touched the hand
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_torch_icon = load("res://assets/ui/flashlight.png")
-	_hand_icon = load("res://assets/ui/hand.png")
-	_bottle_icon = load("res://assets/ui/bottle.png")
-	_font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_build()
 
 ## How far the right-hand controls must move in to stay clear of a notch or camera island.
 static func right_inset(safe: Rect2i, window: Vector2i, view_width: float) -> float:
@@ -161,6 +161,91 @@ func _release(finger: int) -> void:
 		breath_id = -1
 		game.player.touch_breath = false
 
+# The controls are ordinary pictures, one rectangle each, like the menus. Nothing here is
+# drawn with circles, arcs or lines: on the player's phone none of that showed up.
+
+## Makes every picture once; later ones lie on top.
+func _build() -> void:
+	_layer = Control.new()
+	_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer)
+	_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for key in ["stick_base", "stick_knob", "run"]:
+		_picture(key, ART + key + ".png")
+	_picture("beam", ART + "beam.png")
+	_picture("torch_disc", ART + "disc_torch.png")
+	_picture("torch", "res://assets/ui/flashlight.png", Vector2(TORCH_WIDTH, 0))
+	_picture("bottle", "res://assets/ui/bottle.png", Vector2(0, 96))
+	for i in Player.MAX_BOTTLES:
+		_picture("dot%d" % i, ART + "dot.png")
+	_picture("crouch", ART + "crouch.png")
+	_picture("breath", ART + "breath.png")
+	_breath_back = _bar(Color(1, 1, 1, 0.16))
+	_breath_air = _bar(Color.WHITE)
+	_breath_text = Label.new()
+	_breath_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breath_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_breath_text.size = Vector2(150, 24)
+	_breath_text.add_theme_font_override("font", load("res://assets/fonts/DejaVuSans-Bold.ttf"))
+	_breath_text.add_theme_font_size_override("font_size", 16)
+	_layer.add_child(_breath_text)
+	_picture("hand_disc", ART + "disc_hand.png")
+	_picture("hand", "res://assets/ui/hand.png", Vector2(66, 0))
+	_picture("pause", ART + "pause.png")
+	_hide_all()
+
+## `shown` is the size on screen; a zero side follows the picture's shape. Without it the
+## file is one of the baked ones, made at twice its size on screen.
+func _picture(key: String, path: String, shown := Vector2.ZERO) -> void:
+	var art: Texture2D = load(path)
+	if art == null:
+		push_error("touch controls: missing picture " + path)
+		return
+	var full := Vector2(art.get_size())
+	if shown == Vector2.ZERO:
+		shown = full / ART_SCALE
+	elif shown.x == 0.0:
+		shown.x = shown.y * full.x / full.y
+	elif shown.y == 0.0:
+		shown.y = shown.x * full.y / full.x
+	var r := TextureRect.new()
+	r.texture = art
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size = shown
+	_layer.add_child(r)
+	pieces[key] = r
+
+func _bar(color: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = color
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size = Vector2(BAR, 5)
+	_layer.add_child(r)
+	return r
+
+func _hide_all() -> void:
+	for c in _layer.get_children():
+		(c as CanvasItem).visible = false
+
+## Shows one picture with its middle at `at`.
+func _put(key: String, at: Vector2, alpha: float) -> void:
+	var r: TextureRect = pieces.get(key)
+	if r == null:
+		return
+	r.position = at - r.size * 0.5
+	r.modulate = Color(1, 1, 1, clampf(alpha, 0.0, 1.0))
+	r.visible = true
+
+## How many controls are on screen now (told in the pause menu, to help with bug reports).
+func shown_count() -> int:
+	var n := 0
+	for key in ["pause", "torch", "bottle", "crouch", "breath", "hand"]:
+		if pieces.has(key) and pieces[key].visible:
+			n += 1
+	return n
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -170,95 +255,71 @@ func _process(delta: float) -> void:
 			var spot := _hand_spot()
 			_hand_at = spot if _hand_alpha <= 0.0 else _hand_at.lerp(spot, minf(delta * 14.0, 1.0))
 		_hand_alpha = move_toward(_hand_alpha, 1.0 if shown else 0.0, delta * 7.0)
-	queue_redraw()
+	refresh()
 
-func _draw() -> void:
-	if not game or game.state != "play":
+## Puts every picture where it belongs for this moment.
+func refresh() -> void:
+	_layer.visible = game.state == "play"
+	if not _layer.visible:
 		return
+	_hide_all()
 	var buttons := _buttons()
-	if stick_id >= 0 and not game.player.downed:
-		_draw_stick()
+	var me: Player = game.player
 	_strength = float(game.BUTTON_LOOKS[game.button_look][1])
+	if stick_id >= 0 and not me.downed:
+		_put("stick_base", stick_origin, _strength)
+		_put("stick_knob", stick_pos, _strength * (1.5 if running else 1.0))
+		if running:
+			_put("run", stick_origin + Vector2(0, -R - 24), _strength)
 	if buttons.has("torch"):
-		_draw_torch(buttons["torch"][0])
+		_show_torch(buttons["torch"][0])
 	if buttons.has("bottle"):
-		_draw_bottle(buttons["bottle"][0])
+		var at: Vector2 = buttons["bottle"][0]
+		_put("bottle", at, _a(0.75 if me.can_throw() else 0.35))
+		for i in me.bottles:
+			_put("dot%d" % i, at + Vector2((i - (me.bottles - 1) * 0.5) * 13.0, 58), _a(0.65))
 	if buttons.has("crouch"):
-		_draw_crouch(buttons["crouch"][0])
+		_show_crouch(buttons["crouch"][0])
 	if buttons.has("breath"):
-		_draw_breath(buttons["breath"][0])
+		_show_breath(buttons["breath"][0])
 	if _hand_alpha > 0.0:
-		var size := Vector2(66, 66.0 * _hand_icon.get_height() / _hand_icon.get_width())
-		_soft_disc(_hand_at, 54.0, 0.42 * _hand_alpha)      # so it reads against pale walls too
-		draw_texture_rect(_hand_icon, Rect2(_hand_at - size * 0.5, size), false, Color(1, 1, 1, _hand_alpha))
-	var at: Vector2 = buttons["pause"][0]
-	_soft_disc(at, 38.0, _a(0.4))
-	draw_arc(at, 30.0, 0, TAU, 48, Color(1, 1, 1, _a(0.24)), 1.5, true)
-	for x in [-9.0, 3.0]:
-		draw_rect(Rect2(at + Vector2(x - 1, -14), Vector2(8, 28)), Color(0, 0, 0, _a(0.35)))
-		draw_rect(Rect2(at + Vector2(x, -13), Vector2(6, 26)), Color(1, 1, 1, _a(0.72)))
+		_put("hand_disc", _hand_at, _hand_alpha)      # so it reads against pale walls too
+		_put("hand", _hand_at, _hand_alpha)
+	_put("pause", buttons["pause"][0], _strength)
 
 ## Two chevrons: down to duck, up to stand again.
-func _draw_crouch(at: Vector2) -> void:
-	var low: bool = game.player.crouching
-	_soft_disc(at, 42.0, _a(0.3))
-	draw_arc(at, 33.0, 0, TAU, 48, Color(1, 1, 1, _a(0.4 if low else 0.18)), 2.0 if low else 1.5, true)
-	var way := -1.0 if low else 1.0
-	for y in [-9.0, 5.0]:
-		draw_polyline(PackedVector2Array([at + Vector2(-13, (y - 3.0) * way), at + Vector2(0, (y + 7.0) * way), at + Vector2(13, (y - 3.0) * way)]),
-			Color(1, 1, 1, _a(0.85 if low else 0.55)), 3.5, true)
+func _show_crouch(at: Vector2) -> void:
+	var art := ART + ("stand.png" if game.player.crouching else "crouch.png")
+	var r: TextureRect = pieces.get("crouch")
+	if r and r.texture.resource_path != art:
+		r.texture = load(art)
+	_put("crouch", at, _strength)
 
-## Hold to hold your breath; the ring is the air that is left.
-func _draw_breath(at: Vector2) -> void:
+## Hold to hold your breath; the bar is the air that is left.
+func _show_breath(at: Vector2) -> void:
 	var me: Player = game.player
 	var holding := me.holding_breath()
-	_soft_disc(at, 74.0, _a(0.55))
-	draw_arc(at, 56.0, 0, TAU, 64, Color(1, 1, 1, _a(0.16)), 5.0, true)
-	draw_arc(at, 56.0, -PI * 0.5, -PI * 0.5 + TAU * maxf(me.breath, 0.01), 64,
-		Color(0.75, 0.88, 1.0, _a(0.8)) if me.breath > 0.3 else Color(1.0, 0.4, 0.3, _a(0.85)), 5.0, true)
-	if holding:
-		draw_circle(at, 48.0, Color(1, 1, 1, _a(0.1)), true, -1.0, true)
-	var text := "التقط نفسك" if me.gasping else "احبس نفسك"
-	draw_string(_font, at + Vector2(-70, 7), text, HORIZONTAL_ALIGNMENT_CENTER, 140, 16, Color(1, 1, 1, _a(0.9 if holding else 0.7)))
+	_put("breath", at, _strength * (1.0 if holding else 0.85))
+	var corner := at + Vector2(-BAR * 0.5, 22)
+	_breath_back.position = corner
+	_breath_back.visible = true
+	_breath_air.position = corner
+	_breath_air.size.x = BAR * clampf(me.breath, 0.01, 1.0)
+	_breath_air.color = Color(0.75, 0.88, 1.0, _a(0.8)) if me.breath > 0.3 else Color(1.0, 0.4, 0.3, _a(0.85))
+	_breath_air.visible = true
+	_breath_text.text = "التقط نفسك" if me.gasping else "احبس نفسك"
+	_breath_text.position = at + Vector2(-75, -10)
+	_breath_text.modulate = Color(1, 1, 1, _a(0.9 if holding else 0.7))
+	_breath_text.visible = true
 
 ## The chosen button strength applied to an opacity.
 func _a(alpha: float) -> float:
 	return minf(alpha * _strength, 1.0)
 
-## A faint dark pool with soft edges, never a hard circle.
-func _soft_disc(at: Vector2, radius: float, alpha: float) -> void:
-	for i in 5:
-		draw_circle(at, radius * (1.0 - i * 0.13), Color(0, 0, 0, alpha * 0.28), true, -1.0, true)
-
-func _draw_stick() -> void:
-	draw_circle(stick_origin, R, Color(1, 1, 1, _a(0.03)))
-	draw_arc(stick_origin, R, 0, TAU, 72, Color(1, 1, 1, _a(0.14)), 2.0, true)
-	draw_circle(stick_pos, 36, Color(1, 1, 1, _a(0.22 if running else 0.14)))
-	draw_arc(stick_pos, 36, 0, TAU, 48, Color(1, 1, 1, _a(0.24)), 1.5, true)
-	if running:
-		var top := stick_origin + Vector2(0, -R - 18)
-		for y in [0.0, -13.0]:
-			draw_polyline(PackedVector2Array([top + Vector2(-16, y + 9), top + Vector2(0, y - 3), top + Vector2(16, y + 9)]),
-				Color(1, 1, 1, 0.35), 3.0, true)
-
-## The bottle in the pocket: only there while one is carried, with a dot for each.
-func _draw_bottle(at: Vector2) -> void:
-	var size := Vector2(96.0 * _bottle_icon.get_width() / _bottle_icon.get_height(), 96.0)
-	draw_texture_rect(_bottle_icon, Rect2(at - size * 0.5, size), false, Color(1, 1, 1, _a(0.75 if game.player.can_throw() else 0.35)))
-	var count: int = game.player.bottles
-	for i in count:
-		draw_circle(at + Vector2((i - (count - 1) * 0.5) * 13.0, 58), 3.2, Color(1, 1, 1, _a(0.65)))
-
-func _draw_torch(at: Vector2) -> void:
+func _show_torch(at: Vector2) -> void:
 	var on: bool = game.player.torch_enabled and game.player.battery > 0.0
-	var size := Vector2(TORCH_WIDTH, TORCH_WIDTH * _torch_icon.get_height() / _torch_icon.get_width())
-	var rect := Rect2(at - size * 0.5, size)
-	if on:       # a faint beam leaving the lens
-		var lens := rect.position + size * Vector2(0.86, 0.2)
-		var dir := Vector2(0.86, -0.5).normalized()
-		var side := dir.orthogonal()
-		for spread in [18.0, 32.0, 46.0]:
-			draw_polygon(PackedVector2Array([lens + side * 13, lens + dir * 78 + side * spread, lens + dir * 78 - side * spread, lens - side * 13]),
-				PackedColorArray([Color(1, 0.95, 0.75, 0.13), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0), Color(1, 0.95, 0.75, 0.13)]))
-	_soft_disc(at, 66.0, _a(0.3))
-	draw_texture_rect(_torch_icon, rect, false, Color(1, 1, 1, _a(0.86 if on else 0.6)))
+	var body: TextureRect = pieces.get("torch")
+	if on and body:       # a faint beam leaving the lens
+		_put("beam", at - body.size * 0.5 + body.size * Vector2(0.86, 0.2), 1.0)
+	_put("torch_disc", at, _strength)
+	_put("torch", at, _a(0.86 if on else 0.6))

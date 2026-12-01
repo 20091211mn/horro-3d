@@ -37,6 +37,16 @@ func tap(pos: Vector2) -> void:
 	finger(3, pos, false)
 	await tick(3)
 
+## Each control must be a real picture, on the screen and not see-through to nothing.
+func check_pictures(names: Array) -> void:
+	var touch: TouchControls = game.hud.touch
+	var screen_rect := touch.get_viewport_rect()
+	for key in names:
+		var r: TextureRect = touch.pieces.get(key)
+		check(r != null and r.is_visible_in_tree() and r.texture != null and r.modulate.a > 0.5
+			and r.size.x > 20.0 and r.size.y > 20.0 and screen_rect.encloses(r.get_global_rect()),
+			"the %s picture is on the screen" % key)
+
 func button_with_text(node: Node, text: String) -> Button:
 	if node is Button and node.text == text and not node.is_queued_for_deletion():
 		return node
@@ -55,6 +65,8 @@ func _run() -> void:
 	await tap(start.get_global_rect().get_center())
 	check(game.state == "play", "tapping the menu starts the game")
 	check(game.hud.touch.visible, "touch controls visible")
+	await tick(3)
+	check_pictures(["pause", "crouch"])
 	var s: Vector2 = game.hud.get_viewport().get_visible_rect().size
 	var p: Player = game.player
 	var from := p.global_position
@@ -78,6 +90,8 @@ func _run() -> void:
 	p.face(Vector3(-2.47, 0.73, 4.7))
 	await tick(10)
 	check(p.target != null, "aiming at the note")
+	await tick(20)
+	check_pictures(["pause", "crouch", "hand"])
 	# dragging that starts on the hand looks around instead of using it
 	var hand: Vector2 = game.hud.touch._buttons()["use"][0]
 	var turned := p.yaw
