@@ -9,8 +9,6 @@ photo() {   # name
   echo "SIZE $1 $(identify -format '%wx%h' "$1.png")"
   echo "PHOTO-BEGIN $1"; base64 -w 4000 "$1.jpg"; echo "PHOTO-END $1"
 }
-adb shell wm size 1080x2400
-adb shell wm density 420
 adb install -g "$apk" || exit 1
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
@@ -21,16 +19,18 @@ for i in $(seq 1 90); do
 done
 sleep 12
 photo menu
-adb shell input tap 1200 492
+read -r W H < <(identify -format '%w %h' menu.png)
+at() { echo $(( W * $1 / 1000 )) $(( H * $2 / 1000 )); }      # per-mille of the screen
+adb shell input tap $(at 500 455)
 sleep 25
 photo play
 # walk: hold the left thumb pushed forward and photograph meanwhile
-adb shell input swipe 400 800 400 650 9000 &
+adb shell input swipe $(at 170 750) $(at 170 560) 9000 &
 sleep 5
 photo walking
 wait
 # turn around
-for i in 1 2 3; do adb shell input swipe 1500 400 1900 400 600; sleep 3; done
+for i in 1 2 3; do adb shell input swipe $(at 600 400) $(at 850 400) 600; sleep 3; done
 sleep 4
 photo turned
 echo "==== CRASH ===="
