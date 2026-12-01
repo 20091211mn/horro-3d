@@ -33,5 +33,8 @@ wait
 for i in 1 2 3; do adb shell input swipe 1500 400 1900 400 600; sleep 3; done
 sleep 4
 photo turned
+echo "==== CRASH ===="
+adb logcat -d -b crash | tail -60
+adb logcat -d | grep -E 'Force finishing|has died|FATAL|ANR in' | head -30
 echo "==== LOG ===="
 adb logcat -d | grep -iE "godot|boot:|SCRIPT|ERROR.*(gd|canvas|shader)" | tail -300
