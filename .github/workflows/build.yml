@@ -67,6 +67,12 @@ jobs:
           timeout 600 "$GODOT" --headless --path . -- --run=features --touch | tee features.log
           grep -q "RESULT: 0 failure" features.log
 
+      - name: In-game update download test
+        run: |
+          set -o pipefail
+          timeout 300 "$GODOT" --headless --path . -- --run=update | tee update.log
+          grep -q "RESULT: 0 failure" update.log
+
       - name: Graphics presets test
         run: |
           set -o pipefail
@@ -118,6 +124,23 @@ jobs:
           "$GODOT" --headless --path . --export-release Windows build/windows/NightShift.exe
           test -s build/windows/NightShift.exe
           cd build/windows && zip -q -r ../NightShift-Windows.zip .
+
+      # The game files alone: what an installed game downloads to update itself.
+      - name: Export the in-game update files
+        run: |
+          set -euo pipefail
+          mkdir -p build/patches
+          "$GODOT" --headless --path . --export-pack Android build/patches/update-android.pck
+          "$GODOT" --headless --path . --export-pack Windows build/patches/update-windows.pck
+          ls -l build/patches
+
+      - name: A downloaded update really replaces the installed game
+        run: tests/patch_e2e.sh "$GODOT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patches
+          path: build/patches
 
       - uses: actions/upload-artifact@v4
         with:
@@ -181,10 +204,19 @@ jobs:
           (cd build && zip -q -r NightShift-iOS-unsigned.ipa Payload)
           ls -l build/NightShift-iOS-unsigned.ipa
 
+      - name: Export the in-game update file
+        run: |
+          "$GODOT" --headless --path . --export-pack iOS "$PWD/build/update-ios.pck"
+          test -s build/update-ios.pck
+          cp build_info.json build/build-info-ios.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: NightShift-iOS
-          path: build/NightShift-iOS-unsigned.ipa
+          path: |
+            build/NightShift-iOS-unsigned.ipa
+            build/update-ios.pck
+            build/build-info-ios.json
 
       # Best effort: start the game in Apple's simulator and photograph it.
       # (Godot's template only ships an x86_64 library for the simulator.)
@@ -252,6 +284,10 @@ jobs:
         with:
           name: NightShift-iOS
           path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: patches
+          path: out
       - name: Publish "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -259,8 +295,24 @@ jobs:
           HAS_IOS: ${{ needs.ios.result == 'success' }}
         run: |
           (cd win && zip -q -r ../out/NightShift-Windows.zip .)
-          # the small file the game reads to look for updates
-          jq -c --argjson ios "$HAS_IOS" '. + {ios: $ios}' info/build_info.json > out/version.json
+          # an iPhone update file is only offered if both machines named the installed app alike
+          if [ -f out/build-info-ios.json ]; then
+            if [ "$(jq -r .base out/build-info-ios.json)" != "$(jq -r .base info/build_info.json)" ]; then
+              echo "::warning::iOS and Android builds computed different bases: no in-game iOS update"
+              rm -f out/update-ios.pck
+            fi
+            rm out/build-info-ios.json
+          fi
+          # the small file the game reads to look for updates, with a checksum per update file
+          patches='{}'
+          for system in android ios windows; do
+            file="out/update-$system.pck"
+            [ -f "$file" ] || continue
+            patches=$(echo "$patches" | jq -c --arg s "$system" --argjson n "$(stat -c %s "$file")" \
+              --arg h "$(sha256sum "$file" | cut -d' ' -f1)" '. + {($s): {size: $n, sha256: $h}}')
+          done
+          jq -c --argjson ios "$HAS_IOS" --argjson patches "$patches" '. + {ios: $ios, patches: $patches}' info/build_info.json > out/version.json
+          cat out/version.json
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest out/* \
             --target "$GITHUB_SHA" --title "أحدث نسخة (بناء $GITHUB_RUN_NUMBER)" --notes "بُنيت تلقائياً من الفرع main."

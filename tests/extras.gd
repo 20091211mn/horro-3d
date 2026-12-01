@@ -244,7 +244,7 @@ func updates() -> void:
 	u.check()
 	await serve(server, "200 OK", '{"version":"1.7","build":11,"key":"abc123"}')
 	game.show_menu()
-	check("يتوفر تحديث جديد" in screen_text(), "main menu mentions the update")
+	check("تحديث جديد متوفر" in buttons(), "main menu offers the update")
 	server.stop()
 	check(is_equal_approx(TouchControls.right_inset(Rect2i(0, 0, 2400, 1080), Vector2i(2400, 1080), 1600.0), 0.0), "no inset without a notch")
 	check(TouchControls.right_inset(Rect2i(150, 0, 2406, 1179), Vector2i(2706, 1179), 1650.0) > 60.0, "controls move in from a camera island")

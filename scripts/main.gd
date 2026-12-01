@@ -165,6 +165,8 @@ func _mark(stage: String) -> void:
 	if test_mode:
 		return
 	print("boot: ", stage)      # shows up in the device log when something goes wrong
+	if stage == "ok":
+		Updater.BOOT.confirm()
 	var f := FileAccess.open(BOOT_MARK, FileAccess.WRITE)
 	if f:
 		f.store_string(stage)
@@ -189,7 +191,8 @@ func _loading_screen() -> CanvasLayer:
 
 ## One line that tells which build and graphics chip are running (handy in bug reports).
 func device_line() -> String:
-	return "v%s  ·  %s  ·  %s" % [ProjectSettings.get_setting("application/config/version", "?"),
+	# not the project setting: that one stays at the installed version after an update
+	return "v%s  ·  %s  ·  %s" % [Updater.local_info().version,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
 
 ## The mobile renderer has no ambient occlusion / fog glow, so it needs a little more light.
@@ -404,13 +407,17 @@ func show_menu() -> void:
 		["الإعدادات", func() -> void: show_settings(show_menu)]]
 	if not OS.has_feature("web") and not OS.has_feature("mobile"):
 		buttons.append(["خروج", func() -> void: get_tree().quit()])
+	if updater.status == Updater.AVAILABLE:
+		buttons.insert(1, ["تحديث جديد متوفر", show_updates.bind(show_menu)])
+	elif updater.status == Updater.READY:
+		buttons.insert(1, ["التحديث جاهز", show_updates.bind(show_menu)])
 	var subtitle := "مستشفى مهجور... وشيء ما زال فيه\nيُفضَّل استخدام سماعات الرأس"
 	if crashed_at != "":
 		subtitle = "توقفت اللعبة في المرة السابقة عند: %s\nشُغّلت الآن بأخف رسوم" % crashed_at
 	elif best.has(difficulty):
 		subtitle += "\nأفضل وقت للهروب (%s): %s" % [Rules.NAMES[difficulty], clock(best[difficulty])]
-	if updater.status == Updater.AVAILABLE:
-		subtitle += "\nيتوفر تحديث جديد: الإعدادات ثم التحديثات"
+	if Updater.BOOT.rolled_back:
+		subtitle += "\nلم يعمل التحديث الأخير فرجعت اللعبة إلى النسخة السابقة"
 	if notice != "":
 		subtitle = notice
 		notice = ""
@@ -433,21 +440,39 @@ func show_updates(back: Callable) -> void:
 	_update_back = back
 	var system := Updater.platform()
 	var buttons: Array = []
-	if updater.status == Updater.AVAILABLE:
-		buttons.append(["تنزيل التحديث", func() -> void: OS.shell_open(Updater.download_url(system))])
-	buttons.append(["تحقق الآن", updater.check])
-	buttons.append(["الفحص عند فتح اللعبة: " + ("يعمل" if auto_update else "متوقف"), func() -> void:
-		auto_update = not auto_update
-		_save_settings()
-		show_updates(back)])
-	buttons.append(["رجوع", back])
+	match updater.status:
+		Updater.DOWNLOADING:      # nothing else to press while it downloads
+			buttons.append(["إلغاء التنزيل", updater.cancel])
+		Updater.READY:
+			if system != "ios":    # iPhones do not let an app close itself
+				buttons.append(["أعد تشغيل اللعبة الآن", restart_app])
+			buttons.append(["لاحقاً", back])
+		_:
+			if updater.status == Updater.AVAILABLE:
+				if updater.can_patch(system):
+					buttons.append(["حدّث الآن", updater.download.bind(system)])
+				else:
+					buttons.append(["تنزيل التحديث", func() -> void: OS.shell_open(Updater.download_url(system))])
+			buttons.append(["تحقق الآن", updater.check])
+			buttons.append(["الفحص عند فتح اللعبة: " + ("يعمل" if auto_update else "متوقف"), func() -> void:
+				auto_update = not auto_update
+				_save_settings()
+				show_updates(back)])
+			buttons.append(["رجوع", back])
 	hud.show_screen("التحديثات", updater.message(system), buttons, 0.8)
 	_update_view = hud.screen
+
+## Closes the game and, where the system allows it, opens it again.
+func restart_app() -> void:
+	_mark("ok")
+	OS.set_restart_on_exit(true)
+	if not test_mode:
+		get_tree().quit()
 
 func _on_update_changed() -> void:
 	if not test_mode:
 		print("update check: ", ["idle", "checking", "up to date", "newer build available", "failed"][updater.status])
-	if updater.status in [Updater.CURRENT, Updater.AVAILABLE, Updater.FAILED]:
+	if updater.status in [Updater.CURRENT, Updater.AVAILABLE, Updater.FAILED, Updater.READY]:
 		_known = {"status": updater.status, "latest": updater.latest}
 	if not booted:
 		return
@@ -721,7 +746,9 @@ func go_back() -> void:
 			else:
 				_pause_screen()
 		"menu":
-			if _menu_view != null and hud.screen == _menu_view:
+			if updater.status == Updater.DOWNLOADING:
+				updater.cancel()
+			elif _menu_view != null and hud.screen == _menu_view:
 				_mark("ok")
 				if not test_mode:
 					get_tree().quit()
