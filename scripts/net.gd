@@ -35,7 +35,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
-	multiplayer.connected_to_server.connect(func() -> void: _hello.rpc_id(1, PROTOCOL))
+	multiplayer.connected_to_server.connect(func() -> void:
+		_quick_timeout(1)
+		_hello.rpc_id(1, PROTOCOL))
 	multiplayer.connection_failed.connect(func() -> void: _end("تعذر الاتصال بالغرفة"))
 	multiplayer.server_disconnected.connect(func() -> void: _end("انقطع الاتصال بصاحب الغرفة"))
 
@@ -106,8 +108,15 @@ func _end(reason: String) -> void:
 	leave()
 	ended.emit.call_deferred(reason)
 
-func _on_peer_connected(_id: int) -> void:
-	pass    # a client counts once it has said hello with a matching version
+func _on_peer_connected(id: int) -> void:
+	_quick_timeout(id)    # a client counts once it has said hello with a matching version
+
+## A vanished device is noticed in a few seconds, not half a minute.
+func _quick_timeout(id: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	var link := enet.get_peer(id) if enet else null
+	if link:
+		link.set_timeout(32, 3000, 8000)
 
 func _on_peer_disconnected(id: int) -> void:
 	if not is_host or not players.has(id):

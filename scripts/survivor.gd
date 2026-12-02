@@ -143,6 +143,8 @@ func _process(delta: float) -> void:
 		game.audio.play_at("step%d" % (randi() % 4), global_position, -8.0, randf_range(0.9, 1.1), 14.0)
 	rotation.y = lerp_angle(rotation.y, yaw, minf(delta * 14.0, 1.0))
 	_t += delta
+	if hidden:               # inside a locker nobody sees the body, so nothing needs posing
+		return
 	var m := minf(_moving, 1.3)
 	var swing := sin(_phase)
 	var hold := 1.0 if torch_on and not downed else 0.0

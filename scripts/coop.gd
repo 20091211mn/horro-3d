@@ -8,6 +8,8 @@ var net: Net
 var running := false
 var survivors := {}          # peer id -> Survivor
 var _send_t := 0.0
+var _last_sent := []         # what the others last heard from this device
+var _quiet := 0.0            # seconds since then
 var _monster_pos := Vector3(0, -20, 0)
 var _monster_rot := 0.0
 var _over := false
@@ -92,7 +94,12 @@ func _process(delta: float) -> void:
 	var p: Player = game.player
 	var fallen: bool = p.downed or game.state == "caught"
 	var flags := int(p.flashlight_on()) | int(p.hidden) << 1 | int(fallen) << 2 | int(p.immune()) << 3 | int(p.crouching) << 4 | int(p.holding_breath()) << 5
-	net.send_player_state(p.global_position, p.yaw, p.pitch, flags)
+	_quiet += 0.033
+	var now := [p.global_position, p.yaw, p.pitch, flags]
+	if now != _last_sent or _quiet >= 0.25:     # standing still costs nothing, but a lost packet is repaired
+		_last_sent = now
+		_quiet = 0.0
+		net.send_player_state(p.global_position, p.yaw, p.pitch, flags)
 	if net.is_host:
 		net.send_monster_state(m.global_position, m.rotation.y, m.state, m.model.gait, m.model.reach, m.visible)
 
