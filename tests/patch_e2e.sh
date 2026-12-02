@@ -23,10 +23,11 @@ printf 'class_name E2EMarker\nextends RefCounted\nstatic func text() -> String:\
 sed -i.bak 's/^\tbooted = true$/\tbooted = true\n\tprint("e2e: ", E2EMarker.text(), " | ", Updater.local_info())/' "$work/src/scripts/main.gd"
 stamp 2.0 2 ""
 (cd "$work/src" && timeout 600 "$godot" --headless --path . --import > /dev/null 2>&1)
-pack "$work/run/new.pck"
+patch() { (cd "$work/src" && timeout 600 "$godot" --headless --path . --export-patch Linux "$1" --patches "$work/run/base.pck" > "$work/export.log" 2>&1); test -s "$1" || { cat "$work/export.log"; echo "FAIL  could not export $1"; exit 1; }; }
+patch "$work/run/new.pck"
 # and a broken one
 printf 'extends Node\nfunc _ready() -> void:\n\tthis_does_not_exist()\n' > "$work/src/scripts/main.gd"
-pack "$work/run/broken.pck"
+patch "$work/run/broken.pck"
 
 user=""
 play() {      # one start of the installed game
@@ -46,6 +47,7 @@ check "the installed game starts on its own" 'said "boot: ok" && ! said "e2e:"'
 user=$(dirname "$(find "$work/data" -name boot.txt | head -1)")
 check "found the game's data folder" 'test -f "$user/boot.txt"'
 
+check "the update holds only what changed" 'test "$(stat -c %s "$work/run/new.pck")" -lt "$(( $(stat -c %s "$work/run/base.pck") / 10 ))"'
 install_update "$work/run/new.pck"
 play
 check "the downloaded update takes over" 'said "running downloaded update, build 2" && said "e2e: NEW CODE"'

@@ -140,7 +140,7 @@ func cancel() -> void:
 func progress_text() -> String:
 	if _download == null or _want.is_empty():
 		return ""
-	return "\u2066%.1f / %.1f MB\u2069" % [_download.get_downloaded_bytes() / 1048576.0, float(_want.size) / 1048576.0]
+	return "%s / %s" % [size_text(_download.get_downloaded_bytes()), size_text(int(_want.size))]
 
 ## 0..100
 func percent() -> int:
@@ -217,6 +217,11 @@ static func describe(info: Dictionary) -> String:
 		text += " (بناء %d)" % int(info.build)
 	return text
 
+static func size_text(bytes: int) -> String:
+	if bytes < 1048576:
+		return "\u2066%d KB\u2069" % maxi(roundi(bytes / 1024.0), 1)
+	return "\u2066%.1f MB\u2069" % (bytes / 1048576.0)
+
 static func megabytes(bytes: int) -> int:
 	return maxi(roundi(bytes / 1048576.0), 1)
 
@@ -239,7 +244,7 @@ func message(system: String) -> String:
 			if problem != "":
 				return text + problem
 			if can_patch(system):
-				return text + "يُحمَّل من داخل اللعبة (%d م.ب) دون إعادة تثبيت\nوتبقى إعداداتك" % megabytes(latest.patches[system].size)
+				return text + "إضافات فقط (%s) تُحمَّل من داخل اللعبة دون إعادة تثبيت\nوتبقى إعداداتك" % size_text(latest.patches[system].size)
 			text += "هذا التحديث يحتاج تثبيتاً كاملاً لمرة واحدة\n"
 			if system == "ios":
 				return text + "نزّل ملف الأيفون وثبّته بالأداة التي ثبّت بها اللعبة"

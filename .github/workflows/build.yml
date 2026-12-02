@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   GODOT_VERSION: "4.7.2"
@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -132,12 +134,15 @@ jobs:
           cd build/windows && zip -q -r ../NightShift-Windows.zip .
 
       # The game files alone: what an installed game downloads to update itself.
-      - name: Export the in-game update files
+      - name: Export the in-game update files (only what changed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           mkdir -p build/patches
-          "$GODOT" --headless --path . --export-pack Android build/patches/update-android.pck
-          "$GODOT" --headless --path . --export-pack Windows build/patches/update-windows.pck
+          tools/make_patch.sh "$GODOT" Android android "$PWD/build/patches/update-android.pck"
+          tools/make_patch.sh "$GODOT" Windows windows "$PWD/build/patches/update-windows.pck"
           ls -l build/patches
 
       - name: A downloaded update really replaces the installed game
@@ -169,6 +174,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Download Godot and the iOS template
         run: |
@@ -210,10 +217,12 @@ jobs:
           (cd build && zip -q -r NightShift-iOS-unsigned.ipa Payload)
           ls -l build/NightShift-iOS-unsigned.ipa
 
-      - name: Export the in-game update file
+      - name: Export the in-game update file (only what changed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          "$GODOT" --headless --path . --export-pack iOS "$PWD/build/update-ios.pck"
-          test -s build/update-ios.pck
+          tools/make_patch.sh "$GODOT" iOS ios "$PWD/build/update-ios.pck"
           cp build_info.json build/build-info-ios.json
 
       - uses: actions/upload-artifact@v4
