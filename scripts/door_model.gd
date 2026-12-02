@@ -100,18 +100,23 @@ static func merge(leaf: Node3D) -> void:
 		var mi := c as MeshInstance3D
 		if mi == null or mi.material_override == null or mi.get_child_count() > 0:
 			continue
-		if not groups.has(mi.material_override):
-			groups[mi.material_override] = []
-		groups[mi.material_override].append(mi)
-	for mat in groups:
+		# parts with different vertex data (with or without tangents) cannot share one mesh
+		var kind := "primitive"
+		if mi.mesh is ArrayMesh:
+			kind = str(mi.mesh.surface_get_format(0))
+		var key := [mi.material_override, kind]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(mi)
+	for key in groups:
 		var st := SurfaceTool.new()
-		for mi in groups[mat]:
+		for mi in groups[key]:
 			st.append_from(mi.mesh, 0, mi.transform)
 		var one := MeshInstance3D.new()
 		one.mesh = st.commit()
-		one.material_override = mat
+		one.material_override = key[0]
 		leaf.add_child(one)
-		for mi in groups[mat]:
+		for mi in groups[key]:
 			leaf.remove_child(mi)
 			mi.queue_free()
 

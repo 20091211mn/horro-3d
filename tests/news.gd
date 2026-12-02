@@ -56,6 +56,14 @@ func _run() -> void:
 		for m in d.leaf.find_children("*", "MeshInstance3D", true, false):
 			door_meshes += 1
 	check(door_meshes <= game.level.doors.size() * 10, "doors are merged (%d meshes for %d doors)" % [door_meshes, game.level.doors.size()])
+	for d in game.level.doors:      # the slab itself must survive the merging: some mesh spans the whole leaf
+		var widest := 0.0
+		var tall := 0.0
+		for m in d.leaf.find_children("*", "MeshInstance3D", true, false):
+			var box: AABB = (m as MeshInstance3D).mesh.get_aabb()
+			widest = maxf(widest, box.size.x)
+			tall = maxf(tall, box.size.y)
+		check(widest > 0.6 and tall > 2.0, "a door keeps its slab (%.2f x %.2f)" % [widest, tall])
 	var level_meshes: int = game.level.find_children("*", "MeshInstance3D", true, false).size()
 	check(level_meshes < 700, "the building is merged (%d meshes)" % level_meshes)
 	print("RESULT: %d failure(s)" % fails)
