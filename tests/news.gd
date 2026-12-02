@@ -50,5 +50,13 @@ func _run() -> void:
 	await settle(2)
 	var bar: ProgressBar = game.hud.screen.find_children("*", "ProgressBar", true, false)[0]
 	check(is_equal_approx(bar.value, 1.0), "a finished update shows a full bar")
+	# speed: a door is a handful of draw calls, and the building is merged into few meshes
+	var door_meshes := 0
+	for d in game.level.doors:
+		for m in d.leaf.find_children("*", "MeshInstance3D", true, false):
+			door_meshes += 1
+	check(door_meshes <= game.level.doors.size() * 10, "doors are merged (%d meshes for %d doors)" % [door_meshes, game.level.doors.size()])
+	var level_meshes: int = game.level.find_children("*", "MeshInstance3D", true, false).size()
+	check(level_meshes < 700, "the building is merged (%d meshes)" % level_meshes)
 	print("RESULT: %d failure(s)" % fails)
 	get_tree().quit(1 if fails else 0)

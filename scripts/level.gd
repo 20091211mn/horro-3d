@@ -573,8 +573,10 @@ func _process(delta: float) -> void:
 				k = 0.0
 			else:
 				k *= 1.0 if fmod(_dark_left * 17.0 + s, 1.0) > 0.55 else 0.0
-		d.light.light_energy = d.energy * k
-		d.mat.emission_energy_multiplier = 0.1 + 3.4 * k
+		if absf(float(d.get("shown", -1.0)) - k) > 0.002:      # steady lamps need no new values every frame
+			d["shown"] = k
+			d.light.light_energy = d.energy * k
+			d.mat.emission_energy_multiplier = 0.1 + 3.4 * k
 
 # ------------------------------------------------------------------ story objects
 
@@ -903,6 +905,8 @@ func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 # ------------------------------------------------------------------ optimisation
 
+const CHUNK := 8.0      # metres: the size of the areas the building is merged into
+
 ## Merges the thousands of small static parts into one mesh per material and area.
 func _bake_static() -> void:
 	var found: Array[MeshInstance3D] = []
@@ -911,7 +915,7 @@ func _bake_static() -> void:
 	for mi in found:
 		var xf := global_transform.affine_inverse() * mi.global_transform
 		var c := xf * mi.mesh.get_aabb().get_center()
-		var key := [mi.material_override, Vector2i(floori(c.x / 5.0), floori(c.z / 5.0)), mi.cast_shadow]
+		var key := [mi.material_override, Vector2i(floori(c.x / CHUNK), floori(c.z / CHUNK)), mi.cast_shadow]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append([mi, xf])

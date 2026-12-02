@@ -90,6 +90,30 @@ static func build(leaf: Node3D, width: float, metal: bool) -> void:
 		Build.cyl(leaf, 0.014, 0.12, Vector3(-half.x + 0.004, y, 0), steel)
 		for cap in [-0.065, 0.065]:
 			Build.sphere(leaf, 0.012, Vector3(-half.x + 0.004, y + cap, 0), steel)
+	merge(leaf)
+
+## The leaf's loose parts become one mesh per material. It looks exactly the same but costs a
+## handful of draw calls instead of about twenty, and a hospital has dozens of doors.
+static func merge(leaf: Node3D) -> void:
+	var groups := {}
+	for c in leaf.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or mi.material_override == null or mi.get_child_count() > 0:
+			continue
+		if not groups.has(mi.material_override):
+			groups[mi.material_override] = []
+		groups[mi.material_override].append(mi)
+	for mat in groups:
+		var st := SurfaceTool.new()
+		for mi in groups[mat]:
+			st.append_from(mi.mesh, 0, mi.transform)
+		var one := MeshInstance3D.new()
+		one.mesh = st.commit()
+		one.material_override = mat
+		leaf.add_child(one)
+		for mi in groups[mat]:
+			leaf.remove_child(mi)
+			mi.queue_free()
 
 ## Four narrow rounded strips around a rectangle, standing proud of the face.
 static func _moulding(leaf: Node3D, r: Rect2, z: float, side: float, mat: Material) -> void:

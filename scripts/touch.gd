@@ -18,6 +18,7 @@ const ART_SCALE := 2.0
 const BAR := 96.0
 var _strength := 1.0
 var _layer: Control           # everything shown, hidden as one outside play
+var _used := {}               # what refresh() has placed this frame
 var pieces := {}              # name -> the picture of it
 var _breath_text: Label
 var _breath_back: ColorRect
@@ -234,6 +235,7 @@ func _put(key: String, at: Vector2, alpha: float) -> void:
 	var r: TextureRect = pieces.get(key)
 	if r == null:
 		return
+	_used[r] = true
 	r.position = at - r.size * 0.5
 	r.modulate = Color(1, 1, 1, clampf(alpha, 0.0, 1.0))
 	r.visible = true
@@ -262,7 +264,7 @@ func refresh() -> void:
 	_layer.visible = game.state == "play"
 	if not _layer.visible:
 		return
-	_hide_all()
+	_used.clear()
 	var buttons := _buttons()
 	var me: Player = game.player
 	_strength = float(game.BUTTON_LOOKS[game.button_look][1])
@@ -286,6 +288,9 @@ func refresh() -> void:
 		_put("hand_disc", _hand_at, _hand_alpha)      # so it reads against pale walls too
 		_put("hand", _hand_at, _hand_alpha)
 	_put("pause", buttons["pause"][0], _strength)
+	for c in _layer.get_children():      # what was not placed this frame goes away
+		if not _used.has(c) and c.visible:
+			c.visible = false
 
 ## Two chevrons: down to duck, up to stand again.
 func _show_crouch(at: Vector2) -> void:
@@ -301,6 +306,9 @@ func _show_breath(at: Vector2) -> void:
 	var holding := me.holding_breath()
 	_put("breath", at, _strength * (1.0 if holding else 0.85))
 	var corner := at + Vector2(-BAR * 0.5, 22)
+	_used[_breath_back] = true
+	_used[_breath_air] = true
+	_used[_breath_text] = true
 	_breath_back.position = corner
 	_breath_back.visible = true
 	_breath_air.position = corner
