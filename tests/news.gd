@@ -1,0 +1,54 @@
+extends "res://tests/features.gd"
+## Version 2.1: pickups that glow, the torch hint, the noise meter, hints and the update bar.
+##   godot --headless -- --run=news --touch
+
+func _run() -> void:
+	while not game.booted:
+		await get_tree().process_frame
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+	game.start()
+	game.scares.set_process(false)
+	game.monster.set_physics_process(false)
+	var p: Player = game.player
+	await settle(10)
+	# the torch on the table glows, and the objective says where it is
+	check(game.hud.objective.text.contains("المصباح"), "the objective points to the torch (%s)" % game.hud.objective.text)
+	var torch_id := -1
+	var bottles := 0
+	for id in game.level.pickups:
+		var e: Dictionary = game.level.pickups[id]
+		check(e.nodes.size() == 4 and e.nodes[3] is MeshInstance3D, "%s has a glow" % e.kind)
+		if e.kind == "flashlight":
+			torch_id = id
+		if e.kind == "bottle":
+			bottles += 1
+	check(torch_id >= 0 and bottles > 0, "torch and bottles lie in the building (%d bottles)" % bottles)
+	game.apply_pickup(torch_id, 1, true)
+	await settle(2)
+	check(p.has_torch and not game.hud.objective.text.contains("المصباح"), "taking the torch changes the objective")
+	# noise follows how you move
+	p.auto_move = Vector2(0, -1)
+	await settle(40)
+	check(p.noise > 0.3, "walking makes noise (%.2f)" % p.noise)
+	p.crouching = true
+	await settle(80)
+	check(p.noise < 0.3, "creeping is quiet (%.2f)" % p.noise)
+	p.auto_move = Vector2.ZERO
+	await settle(60)
+	check(p.noise < 0.05, "standing still is silent")
+	# hint
+	var line: String = game.hint_line()
+	check(line.begins_with("تلميح"), "a hint names the nearest fuse (%s)" % line)
+	# the update bar
+	game.updater.status = Updater.DOWNLOADING
+	game.show_updates(game.show_menu)
+	await settle(2)
+	check(game.hud.screen.find_children("*", "ProgressBar", true, false).size() == 1, "the update screen has a loading bar")
+	game.updater.status = Updater.READY
+	game.show_updates(game.show_menu)
+	await settle(2)
+	var bar: ProgressBar = game.hud.screen.find_children("*", "ProgressBar", true, false)[0]
+	check(is_equal_approx(bar.value, 1.0), "a finished update shows a full bar")
+	print("RESULT: %d failure(s)" % fails)
+	get_tree().quit(1 if fails else 0)

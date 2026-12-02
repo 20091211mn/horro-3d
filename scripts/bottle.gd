@@ -13,12 +13,12 @@ var _life := 0.0
 ## The model, standing on its base at the parent's origin.
 static func model(parent: Node3D) -> void:
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.17, 0.3, 0.13, 0.72)
+	glass.albedo_color = Color(0.22, 0.42, 0.18, 0.86)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.06
 	glass.metallic = 0.25
 	glass.emission_enabled = true
-	glass.emission = Color(0.03, 0.06, 0.025)
+	glass.emission = Color(0.06, 0.16, 0.05)
 	# lathe profile: [radius, height]
 	var profile := [[0.001, 0.004], [0.034, 0.0], [0.038, 0.012], [0.038, 0.145], [0.034, 0.165],
 		[0.017, 0.2], [0.014, 0.215], [0.014, 0.258], [0.018, 0.262], [0.018, 0.274], [0.01, 0.274]]

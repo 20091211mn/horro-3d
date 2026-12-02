@@ -36,6 +36,7 @@ var locker: Node3D = null
 var frozen := false
 var downed := false        # co-op: waiting for a friend
 var immune_time := 0.0
+var noise := 0.0            # how loud you are right now, 0..1
 var bottles := 0           # empty bottles in the pocket, ready to throw
 const MAX_BOTTLES := 2
 var _throw_wait := 0.0
@@ -259,6 +260,8 @@ func _physics_process(delta: float) -> void:
 		if running:
 			game.emit_noise(global_position, 11.0)
 	var amp := clampf(hspeed / RUN, 0.0, 1.0)
+	var loud := 1.0 if running and hspeed > 3.0 else (0.45 if hspeed > 0.5 and not crouching else (0.15 if hspeed > 0.3 else 0.0))
+	noise = move_toward(noise, loud, delta * 2.5)
 	var breathing := sin(_t * (5.0 if exhausted else 1.6)) * (0.012 if exhausted else 0.004)
 	_eye = move_toward(_eye, CROUCH_EYE if crouching else EYE, delta * 3.2)
 	cam.position = Vector3(cos(_bob * 0.5) * 0.035 * amp, (0.42 if downed else (1.69 if hidden else _eye)) + sin(_bob) * 0.05 * amp + (0.0 if _held else breathing), 0)

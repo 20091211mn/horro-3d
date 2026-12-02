@@ -16,6 +16,7 @@ var fps: Label
 var battery_bar: ProgressBar
 var stamina_bar: ProgressBar
 var battery_box: Control
+var noise_bar: ProgressBar
 var screen: Control
 var note: Control
 var fade: ColorRect
@@ -64,6 +65,9 @@ func setup(game_ref: Node) -> void:
 	stamina_bar.offset_right = 90
 	stamina_bar.offset_top = -26
 	stamina_bar.offset_bottom = -23
+	noise_bar = _bar(in_game, Vector2(30, 66), Color(1.0, 0.55, 0.25, 0.8))
+	noise_bar.size = Vector2(120, 5)
+	noise_bar.visible = false
 	touch = TouchControls.new()
 	touch.game = game
 	root.add_child(touch)
@@ -133,6 +137,8 @@ func _process(delta: float) -> void:
 	battery_bar.value = p.battery
 	stamina_bar.value = p.stamina
 	stamina_bar.visible = p.stamina < 0.995
+	noise_bar.value = p.noise
+	noise_bar.visible = p.noise > 0.12 and game.state == "play"
 	var t := ""
 	if game.state == "play":
 		if p.hidden:
@@ -197,6 +203,34 @@ func ip_field(start: String) -> LineEdit:
 	f.add_theme_stylebox_override("normal", box)
 	f.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
 	return f
+
+## A wide loading bar with a line of text under it, for the screen's `extra` slot.
+func loading_bar(fraction: float, text: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.value = clampf(fraction, 0.0, 1.0)
+	b.custom_minimum_size = Vector2(440, 18)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.6)
+	bg.set_corner_radius_all(9)
+	bg.set_border_width_all(1)
+	bg.border_color = Color(1, 1, 1, 0.25)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = Color(0.9, 0.72, 0.35)
+	fg.set_corner_radius_all(9)
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", fg)
+	box.add_child(b)
+	var l := Label.new()
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", 19)
+	l.add_theme_color_override("font_color", INK)
+	box.add_child(l)
+	return box
 
 func close_screen() -> void:
 	if screen:

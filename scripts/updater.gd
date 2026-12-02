@@ -136,6 +136,12 @@ func cancel() -> void:
 	if status == DOWNLOADING:
 		_abort("")
 
+## Megabytes received and expected, for the progress line.
+func progress_text() -> String:
+	if _download == null or _want.is_empty():
+		return ""
+	return "\u2066%.1f / %.1f MB\u2069" % [_download.get_downloaded_bytes() / 1048576.0, float(_want.size) / 1048576.0]
+
 ## 0..100
 func percent() -> int:
 	if _download == null or _want.is_empty():

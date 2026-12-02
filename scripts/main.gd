@@ -464,7 +464,12 @@ func show_updates(back: Callable) -> void:
 				_save_settings()
 				show_updates(back)])
 			buttons.append(["رجوع", back])
-	hud.show_screen("التحديثات", updater.message(system), buttons, 0.8)
+	var bar: Control = null
+	if updater.status == Updater.DOWNLOADING:
+		bar = hud.loading_bar(updater.percent() / 100.0, "%d%%   ·   %s" % [updater.percent(), updater.progress_text()])
+	elif updater.status == Updater.READY:
+		bar = hud.loading_bar(1.0, "100%  ·  اكتمل")
+	hud.show_screen("التحديثات", updater.message(system), buttons, 0.8, Color(0.93, 0.8, 0.45), bar)
 	_update_view = hud.screen
 
 ## Closes the game and, where the system allows it, opens it again.
@@ -995,7 +1000,9 @@ func _update_objective() -> void:
 	if hud == null or hud.objective == null:
 		return
 	var t := ""
-	if level.powered:
+	if player != null and not player.has_torch and coop == null and not level.powered:
+		t = "خذ المصباح المضيء من الطاولة بجانب السرير"
+	elif level.powered:
 		t = "اهرب من باب الخروج"
 	elif found == 0:
 		t = "اعثر على 3 فيوزات (0/3)"
@@ -1004,6 +1011,45 @@ func _update_objective() -> void:
 	else:
 		t = "ركّب الفيوزات في لوحة الكهرباء آخر الممر"
 	hud.objective.text = t
+
+# ------------------------------------------------------------------ hints
+
+var _lost_t := 0.0
+var _lost_found := 0
+
+## After a long time without progress, says roughly where the nearest fuse is.
+func _hint(delta: float) -> void:
+	if coop != null or level.powered:
+		return
+	var progress := found * 10 + (1 if player.has_torch else 0) + player.bottles
+	if progress != _lost_found:
+		_lost_found = progress
+		_lost_t = 0.0
+	_lost_t += delta
+	if _lost_t < 150.0:
+		return
+	_lost_t = 0.0
+	var line := hint_line()
+	if line != "":
+		hud.say(line, 7.0)
+
+func hint_line() -> String:
+	var best := Vector3.ZERO
+	var d_best := INF
+	for id in level.pickups:
+		var e: Dictionary = level.pickups[id]
+		if e.kind != "fuse":
+			continue
+		var at: Vector3 = (e.nodes[0] as Node3D).global_position
+		var d := at.distance_to(player.global_position)
+		if d < d_best:
+			d_best = d
+			best = at
+	if d_best == INF:
+		return ""
+	var local := player.global_transform.affine_inverse() * best
+	var way := "أمامك" if -local.z > absf(local.x) else ("خلفك" if local.z > absf(local.x) else ("على يمينك" if local.x > 0.0 else "على يسارك"))
+	return "تلميح: أقرب فيوز %s على بعد نحو %d متراً" % [way, int(round(d_best / 2.0)) * 2]
 
 # ------------------------------------------------------------------ tension, death, escape
 
@@ -1034,6 +1080,7 @@ func _process(delta: float) -> void:
 		if scares and not test_mode:
 			scares.update(delta)
 	if state == "play":
+		_hint(delta)
 		if audio.heartbeat(_danger, delta) and _danger > 0.7:
 			buzz(25)
 		if coop == null:

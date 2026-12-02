@@ -685,17 +685,23 @@ func _pickup(kind: String, pos: Vector3, text: String) -> void:
 			n.rotation_degrees.y = 25
 			add_child(n)
 			var black := Mats.flat(Color(0.03, 0.03, 0.032), 0.35, 0.7)
+			var steel := Mats.flat(Color(0.62, 0.64, 0.66), 0.3, 0.9)
 			Build.cyl(n, 0.027, 0.19, Vector3.ZERO, black, Vector3(90, 0, 0))
 			Build.cyl(n, 0.042, 0.07, Vector3(0, 0, -0.12), black, Vector3(90, 0, 0), 0.03)
-			Build.cyl(n, 0.035, 0.008, Vector3(0, 0, -0.157), Mats.glow(Color(0.8, 0.85, 0.7), 0.4), Vector3(90, 0, 0))
+			Build.cyl(n, 0.0285, 0.012, Vector3(0, 0, -0.04), steel, Vector3(90, 0, 0))
+			Build.cyl(n, 0.0285, 0.012, Vector3(0, 0, 0.05), steel, Vector3(90, 0, 0))
+			Build.cyl(n, 0.043, 0.01, Vector3(0, 0, -0.158), steel, Vector3(90, 0, 0))
+			Build.cyl(n, 0.035, 0.008, Vector3(0, 0, -0.164), Mats.glow(Color(1.0, 0.95, 0.75), 2.2), Vector3(90, 0, 0))
 	n.set_meta("dynamic", true)
 	var glint := OmniLight3D.new()       # faint glint so objectives can be spotted
 	glint.light_color = Color(1.0, 0.78, 0.4)
-	glint.light_energy = 0.09
-	glint.omni_range = 0.7
+	var special := kind == "flashlight" or kind == "bottle"
+	glint.light_energy = 0.55 if special else 0.09
+	glint.omni_range = 1.4 if special else 0.7
 	glint.position = pos + Vector3(0, 0.34 if kind == "bottle" else 0.22, 0)
 	glint.add_to_group("glint")
 	add_child(glint)
+	var halo := _halo(pos + Vector3(0, 0.1 if kind == "bottle" else 0.04, 0), 0.5 if special else 0.3, kind)
 	var id := _next_pickup
 	_next_pickup += 1
 	var box := Vector3(0.24, 0.32, 0.24) if kind == "bottle" else Vector3(0.34, 0.24, 0.34)
@@ -703,7 +709,41 @@ func _pickup(kind: String, pos: Vector3, text: String) -> void:
 		func() -> String: return text,
 		func() -> void: game.take_pickup(id))
 	it.set_meta("kind", kind)
-	pickups[id] = {"kind": kind, "nodes": [n, glint, it]}
+	pickups[id] = {"kind": kind, "nodes": [n, glint, it, halo]}
+
+## A soft pulsing glow, always facing you, so small things can be found in the dark.
+func _halo(pos: Vector3, size: float, kind: String) -> MeshInstance3D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 0.9))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 64
+	tex.height = 64
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = tex
+	m.albedo_color = {"flashlight": Color(1.0, 0.93, 0.7), "bottle": Color(0.6, 1.0, 0.65), "fuse": Color(1.0, 0.7, 0.3)}.get(kind, Color(1.0, 0.85, 0.5)) * Color(1, 1, 1, 0.5)
+	m.no_depth_test = false
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("dynamic", true)
+	add_child(mi)
+	var tw := mi.create_tween().set_loops()
+	tw.tween_property(m, "albedo_color:a", 0.18, 1.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(m, "albedo_color:a", 0.55, 1.1).set_trans(Tween.TRANS_SINE)
+	return mi
 
 ## Removes a pickup and returns its kind ("" if someone already took it).
 func remove_pickup(id: int) -> String:

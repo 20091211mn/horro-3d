@@ -67,6 +67,12 @@ jobs:
           timeout 600 "$GODOT" --headless --path . -- --run=features --touch | tee features.log
           grep -q "RESULT: 0 failure" features.log
 
+      - name: Glowing pickups, hints and update bar test
+        run: |
+          set -o pipefail
+          timeout 300 "$GODOT" --headless --path . -- --run=news --touch | tee news.log
+          grep -q "RESULT: 0 failure" news.log
+
       - name: In-game update download test
         run: |
           set -o pipefail
