@@ -86,7 +86,15 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 			var pos := Vector3(mid, y, off) if along_x else Vector3(off, y, mid)
 			Build.box(self, size, pos, m, Vector3.ZERO, 0.004)
 		var full := Vector3(length, height, T) if along_x else Vector3(T, height, length)
-		solid(full, Vector3(mid, y, at) if along_x else Vector3(at, y, mid), 0)
+		var wall_at := Vector3(mid, y, at) if along_x else Vector3(at, y, mid)
+		solid(full, wall_at, 0)
+		if height >= 2.0 and length >= 1.0:       # a wall hides what is behind it from the renderer
+			var occ := OccluderInstance3D.new()
+			var box := BoxOccluder3D.new()
+			box.size = full - Vector3(0.04, 0.04, 0.04)
+			occ.occluder = box
+			occ.position = wall_at
+			add_child(occ)
 	var edge := from
 	for o in openings + [to + 0.65]:
 		var stop: float = minf(o - 0.65, to)

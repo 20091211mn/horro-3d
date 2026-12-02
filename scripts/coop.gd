@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 	_send_t -= delta
 	if _send_t > 0.0:
 		return
-	_send_t = 0.05
+	_send_t = 0.033
 	var p: Player = game.player
 	var fallen: bool = p.downed or game.state == "caught"
 	var flags := int(p.flashlight_on()) | int(p.hidden) << 1 | int(fallen) << 2 | int(p.immune()) << 3 | int(p.crouching) << 4 | int(p.holding_breath()) << 5

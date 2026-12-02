@@ -19,6 +19,8 @@ var installed := 0
 var found := 0
 var quality := HIGH
 var show_fps := false
+var fps_cap := 0                     # 0 = chosen by the game, otherwise the most frames a second
+const FPS_CAPS := [0, 30, 45, 60, 90, 120]
 var _post_full: Shader
 var _post_lite: Shader
 var sens := 1.0
@@ -259,8 +261,8 @@ func apply_quality() -> void:
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
 	vp.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][quality]
-	# a steady 30 fps feels better than an unsteady higher rate, and keeps the phone cool
-	Engine.max_fps = 30 if perf and mobile else 0
+	vp.use_occlusion_culling = true       # rooms behind walls are not drawn
+	Engine.max_fps = fps_limit()
 	if post:
 		post.shader = _post_lite if perf else _post_full
 	player.torch.shadow_enabled = not perf
@@ -277,6 +279,17 @@ func apply_quality() -> void:
 		if mobile and light.distance_fade_enabled:
 			light.distance_fade_begin = 13.0
 			light.distance_fade_shadow = 8.0
+
+## A steady rate keeps a phone cool: unlimited speed heats it up and then it stutters.
+func fps_limit() -> int:
+	if fps_cap > 0:
+		return fps_cap
+	if not OS.has_feature("mobile"):
+		return 0
+	return 30 if quality == PERF else 60
+
+func fps_cap_name() -> String:
+	return "تلقائي (%s)" % (str(fps_limit()) if fps_limit() > 0 else "بلا حد") if fps_cap == 0 else str(fps_cap)
 
 func _post_layer() -> void:
 	var layer := CanvasLayer.new()
@@ -297,6 +310,7 @@ func _load_settings() -> void:
 	if c.load(SETTINGS) == OK:
 		quality = clampi(c.get_value("game", "preset", quality), PERF, HIGH)
 		show_fps = c.get_value("game", "fps", show_fps)
+		fps_cap = int(c.get_value("game", "fps_cap", fps_cap)) if int(c.get_value("game", "fps_cap", 0)) in FPS_CAPS else 0
 		vibrate = c.get_value("game", "vibrate", vibrate)
 		button_look = clampi(c.get_value("game", "buttons", button_look), 0, BUTTON_LOOKS.size() - 1)
 		auto_update = c.get_value("game", "auto_update", auto_update)
@@ -319,6 +333,7 @@ func _save_settings() -> void:
 		c.set_value("best", str(i), best[i])
 	c.set_value("game", "preset", quality)
 	c.set_value("game", "fps", show_fps)
+	c.set_value("game", "fps_cap", fps_cap)
 	c.set_value("game", "sensitivity", sens)
 	c.set_value("game", "brightness", brightness)
 	c.save(SETTINGS)
@@ -353,6 +368,11 @@ func _settings_buttons(refresh: Callable) -> Array:
 		["جودة الرسوم: " + QUALITY_NAMES[quality], func() -> void:
 			quality = (quality + 1) % QUALITY_NAMES.size()
 			apply_quality()
+			_save_settings()
+			refresh.call()],
+		["أقصى فريمات: " + fps_cap_name(), func() -> void:
+			fps_cap = FPS_CAPS[(FPS_CAPS.find(fps_cap) + 1) % FPS_CAPS.size()]
+			Engine.max_fps = fps_limit()
 			_save_settings()
 			refresh.call()],
 		["عداد الإطارات: " + ("ظاهر" if show_fps else "مخفي"), func() -> void:

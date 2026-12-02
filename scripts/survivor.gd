@@ -27,6 +27,7 @@ var _ids := {}
 var _torch: SpotLight3D
 var _tag: Label3D
 var revive: Interactable
+var _flags := -1
 
 func setup(game_ref: Node, peer_id: int, num: int) -> void:
 	game = game_ref
@@ -117,7 +118,9 @@ func apply_state(pos: Vector3, y: float, p: float, flags: int) -> void:
 	immune = flags & 8 != 0
 	crouching = flags & 16 != 0
 	breathless = flags & 32 != 0
-	_refresh()
+	if flags != _flags:       # the label and light only change when something about the player does
+		_flags = flags
+		_refresh()
 
 func _refresh() -> void:
 	_body.visible = not hidden

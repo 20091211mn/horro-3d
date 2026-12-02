@@ -66,5 +66,17 @@ func _run() -> void:
 		check(widest > 0.6 and tall > 2.0, "a door keeps its slab (%.2f x %.2f)" % [widest, tall])
 	var level_meshes: int = game.level.find_children("*", "MeshInstance3D", true, false).size()
 	check(level_meshes < 700, "the building is merged (%d meshes)" % level_meshes)
+	# the frame limit
+	game.fps_cap = 0
+	game.apply_quality()
+	check(Engine.max_fps == game.fps_limit(), "automatic frame limit applied (%d)" % Engine.max_fps)
+	game.fps_cap = 60
+	game.apply_quality()
+	check(Engine.max_fps == 60, "a chosen limit of 60 is applied")
+	game.fps_cap = 0
+	game.apply_quality()
+	check(game.get_viewport().use_occlusion_culling, "walls hide what is behind them")
+	var occluders: int = game.level.find_children("*", "OccluderInstance3D", true, false).size()
+	check(occluders > 20, "walls carry occluders (%d)" % occluders)
 	print("RESULT: %d failure(s)" % fails)
 	get_tree().quit(1 if fails else 0)
