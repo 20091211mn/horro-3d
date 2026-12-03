@@ -14,6 +14,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 file="$dir/baseline-$system.pck"
 online=false
+fresh=false      # true when this very build is the baseline
 [ -n "${GH_TOKEN:-}" ] && command -v gh >/dev/null 2>&1 && online=true
 if $online && gh release download "$tag" -p "baseline-$system.pck" -D "$dir" 2>/dev/null && [ -s "$file" ]; then
 	echo "using the saved baseline for $base ($system)"
@@ -27,6 +28,7 @@ else
 		git worktree remove --force "$old"
 	else
 		echo "no saved baseline for $base ($system): this build becomes it"
+		fresh=true
 		"$godot" --headless --path . --export-pack "$preset" "$file"
 	fi
 	test -s "$file"
@@ -36,6 +38,12 @@ else
 		gh release upload "$tag" "$file" --clobber
 	fi
 fi
-"$godot" --headless --path . --export-patch "$preset" "$out" --patches "$file"
+if $fresh; then
+	# nothing differs from itself; whoever has this base installed is already up to date,
+	# so the "update" for the base build is simply its own files
+	cp "$file" "$out"
+else
+	"$godot" --headless --path . --export-patch "$preset" "$out" --patches "$file"
+fi
 test -s "$out"
 ls -l "$out"
