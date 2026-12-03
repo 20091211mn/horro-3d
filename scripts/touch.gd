@@ -315,7 +315,7 @@ func _show_breath(at: Vector2) -> void:
 	_breath_air.size.x = BAR * clampf(me.breath, 0.01, 1.0)
 	_breath_air.color = Color(0.75, 0.88, 1.0, _a(0.8)) if me.breath > 0.3 else Color(1.0, 0.4, 0.3, _a(0.85))
 	_breath_air.visible = true
-	_breath_text.text = "التقط نفسك" if me.gasping else "احبس نفسك"
+	_breath_text.text = tr("التقط نفسك") if me.gasping else tr("احبس نفسك")
 	_breath_text.position = at + Vector2(-75, -10)
 	_breath_text.modulate = Color(1, 1, 1, _a(0.9 if holding else 0.7))
 	_breath_text.visible = true

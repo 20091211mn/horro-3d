@@ -1,0 +1,1302 @@
+[
+{
+"ar": "تعذر تشغيل التحديث فأُلغي.\\nأغلق اللعبة وافتحها من جديد.",
+"en": "The update could not run and was cancelled.\\nClose the game and open it again."
+},
+{
+"ar": "غادر أحد اللاعبين",
+"en": "A player left"
+},
+{
+"ar": "الباب مقفل — لا توجد كهرباء",
+"en": "The door is locked — no power",
+"tr": "Kapı kilitli — elektrik yok",
+"es": "La puerta está cerrada — no hay electricidad",
+"pt": "A porta está trancada — sem energia",
+"ru": "Дверь заперта — нет электричества",
+"fr": "La porte est verrouillée — pas de courant",
+"id": "Pintu terkunci — tidak ada listrik"
+},
+{
+"ar": "إغلاق الباب",
+"en": "Close door",
+"tr": "Kapıyı kapat",
+"es": "Cerrar puerta",
+"pt": "Fechar porta",
+"ru": "Закрыть дверь",
+"fr": "Fermer la porte",
+"id": "Tutup pintu"
+},
+{
+"ar": "فتح الباب",
+"en": "Open door",
+"tr": "Kapıyı aç",
+"es": "Abrir puerta",
+"pt": "Abrir porta",
+"ru": "Открыть дверь",
+"fr": "Ouvrir la porte",
+"id": "Buka pintu"
+},
+{
+"ar": "البطارية",
+"en": "Battery"
+},
+{
+"ar": "[E] الخروج من الخزانة     [مسافة] حبس النفس  %d%%",
+"en": "[E] Leave locker     [Space] Hold breath  %d%%"
+},
+{
+"ar": "الإعدادات",
+"en": "Settings",
+"tr": "Ayarlar",
+"es": "Ajustes",
+"pt": "Configurações",
+"ru": "Настройки",
+"fr": "Paramètres",
+"id": "Pengaturan"
+},
+{
+"ar": "إغلاق",
+"en": "Close",
+"tr": "Kapat",
+"es": "Cerrar",
+"pt": "Fechar",
+"ru": "Закрыть",
+"fr": "Fermer",
+"id": "Tutup"
+},
+{
+"ar": "الاختباء في الخزانة",
+"en": "Hide in the locker"
+},
+{
+"ar": "مَخْرَج",
+"en": "EXIT"
+},
+{
+"ar": "لا تنظر خلفك",
+"en": "Don't look back"
+},
+{
+"ar": "هو يسمع خطواتك",
+"en": "It hears your footsteps"
+},
+{
+"ar": "١٣",
+"en": "13"
+},
+{
+"ar": "المشرحة",
+"en": "Morgue"
+},
+{
+"ar": "غرفة العمليات",
+"en": "Operating Room"
+},
+{
+"ar": "← المشرحة      العمليات →",
+"en": "← Morgue      Surgery →"
+},
+{
+"ar": "لوحة الكهرباء",
+"en": "Power panel",
+"tr": "Elektrik panosu",
+"es": "Panel eléctrico",
+"pt": "Quadro de energia",
+"ru": "Электрощит",
+"fr": "Tableau électrique",
+"id": "Panel listrik"
+},
+{
+"ar": "التقاط المصباح اليدوي",
+"en": "Take the flashlight",
+"tr": "Feneri al",
+"es": "Coger la linterna",
+"pt": "Pegar a lanterna",
+"ru": "Взять фонарик",
+"fr": "Prendre la lampe",
+"id": "Ambil senter"
+},
+{
+"ar": "التقاط بطارية",
+"en": "Take a battery",
+"tr": "Pil al",
+"es": "Coger una pila",
+"pt": "Pegar uma pilha",
+"ru": "Взять батарейку",
+"fr": "Prendre une pile",
+"id": "Ambil baterai"
+},
+{
+"ar": "ملاحظة بجانب السرير",
+"en": "Note by the bed"
+},
+{
+"ar": "إلى من يستيقظ هنا...\\n\\nقطعوا الكهرباء وأقفلوا باب الخروج في آخر الممر.\\nتحتاج إلى ثلاثة فيوزات لتشغيل اللوحة.\\n\\nخذ المصباح. وإذا سمعت أنفاساً... اختبئ في خزانة.",
+"en": "To whoever wakes up here...\\n\\nThey cut the power and locked the exit door at the end of the hall.\\nYou need three fuses to switch the panel back on.\\n\\nTake the flashlight. And if you hear breathing... hide in a locker."
+},
+{
+"ar": "سجل الطبيب المناوب",
+"en": "On-call doctor's log"
+},
+{
+"ar": "الليلة السابعة.\\n\\nالمريض في الغرفة ١٣ لم يعد يشبه البشر. يسمع وقع الأقدام من آخر الممر، فلا تركض إلا إذا رآك.\\n\\nوزّعت الفيوزات: واحد هنا في مكتبي، وواحد في المشرحة، والأخير في غرفة العمليات.",
+"en": "Seventh night.\\n\\nThe patient in Room 13 no longer looks human. He hears footsteps from the end of the hall, so do not run unless he has seen you.\\n\\nI split up the fuses: one here in my office, one in the morgue, and the last in the operating room."
+},
+{
+"ar": "ورقة ممزقة",
+"en": "Torn page"
+},
+{
+"ar": "...ضوء المصباح يجذبه من بعيد.\\nأطفئه حين يقترب.\\n\\nلا يستطيع رؤيتك داخل الخزانة، ما لم يرَك وأنت تدخلها.\\n\\nارمِ زجاجة بعيداً وسيذهب نحو صوت تحطمها.",
+"en": "...The flashlight beam draws him from afar.\\nTurn it off when he gets close.\\n\\nHe cannot see you inside a locker, unless he saw you go in.\\n\\nThrow a bottle far away and he will go toward the sound of it breaking."
+},
+{
+"ar": "التقاط الفيوز",
+"en": "Take the fuse",
+"tr": "Sigortayı al",
+"es": "Coger el fusible",
+"pt": "Pegar o fusível",
+"ru": "Взять предохранитель",
+"fr": "Prendre le fusible",
+"id": "Ambil sekring"
+},
+{
+"ar": "التقاط الزجاجة",
+"en": "Take the bottle",
+"tr": "Şişeyi al",
+"es": "Coger la botella",
+"pt": "Pegar a garrafa",
+"ru": "Взять бутылку",
+"fr": "Prendre la bouteille",
+"id": "Ambil botol"
+},
+{
+"ar": "قراءة: ",
+"en": "Read: "
+},
+{
+"ar": "جارٍ التحميل...",
+"en": "Loading...",
+"tr": "Yükleniyor...",
+"es": "Cargando...",
+"pt": "Carregando...",
+"ru": "Загрузка...",
+"fr": "Chargement...",
+"id": "Memuat..."
+},
+{
+"ar": "أزرار اللمس: %d  ·  \\u2066%dx%d\\u2069",
+"en": "Touch buttons: %d  ·  ⁦%dx%d⁩"
+},
+{
+"ar": "تلقائي (%s)",
+"en": "Auto (%s)"
+},
+{
+"ar": "بلا حد",
+"en": "Unlimited",
+"tr": "Sınırsız",
+"es": "Sin límite",
+"pt": "Sem limite",
+"ru": "Без ограничений",
+"fr": "Illimité",
+"id": "Tanpa batas"
+},
+{
+"ar": "منخفضة",
+"en": "Low",
+"tr": "Düşük",
+"es": "Baja",
+"pt": "Baixa",
+"ru": "Низкая",
+"fr": "Basse",
+"id": "Rendah"
+},
+{
+"ar": "عالية",
+"en": "High",
+"tr": "Yüksek",
+"es": "Alta",
+"pt": "Alta",
+"ru": "Высокая",
+"fr": "Haute",
+"id": "Tinggi"
+},
+{
+"ar": "عادية",
+"en": "Normal",
+"tr": "Normal",
+"es": "Normal",
+"pt": "Normal",
+"ru": "Обычная",
+"fr": "Normale",
+"id": "Normal"
+},
+{
+"ar": "السطوع: ",
+"en": "Brightness: ",
+"tr": "Parlaklık: ",
+"es": "Brillo: ",
+"pt": "Brilho: ",
+"ru": "Яркость: ",
+"fr": "Luminosité : ",
+"id": "Kecerahan: "
+},
+{
+"ar": "مظلم",
+"en": "Dark",
+"tr": "Karanlık",
+"es": "Oscuro",
+"pt": "Escuro",
+"ru": "Тёмная",
+"fr": "Sombre",
+"id": "Gelap"
+},
+{
+"ar": "عادي",
+"en": "Normal",
+"tr": "Normal",
+"es": "Normal",
+"pt": "Normal",
+"ru": "Обычная",
+"fr": "Normale",
+"id": "Normal"
+},
+{
+"ar": "ساطع",
+"en": "Bright",
+"tr": "Parlak",
+"es": "Brillante",
+"pt": "Brilhante",
+"ru": "Яркая",
+"fr": "Lumineuse",
+"id": "Terang"
+},
+{
+"ar": "جودة الرسوم: ",
+"en": "Graphics quality: ",
+"tr": "Grafik kalitesi: ",
+"es": "Calidad gráfica: ",
+"pt": "Qualidade gráfica: ",
+"ru": "Качество графики: ",
+"fr": "Qualité graphique : ",
+"id": "Kualitas grafis: "
+},
+{
+"ar": "أقصى فريمات: ",
+"en": "Max FPS: ",
+"tr": "Maks. FPS: ",
+"es": "FPS máximos: ",
+"pt": "FPS máximo: ",
+"ru": "Макс. FPS: ",
+"fr": "FPS max : ",
+"id": "FPS maks.: "
+},
+{
+"ar": "عداد الإطارات: ",
+"en": "FPS counter: ",
+"tr": "FPS sayacı: ",
+"es": "Contador de FPS: ",
+"pt": "Contador de FPS: ",
+"ru": "Счётчик FPS: ",
+"fr": "Compteur FPS : ",
+"id": "Penghitung FPS: "
+},
+{
+"ar": "ظاهر",
+"en": "Shown",
+"tr": "Açık",
+"es": "Visible",
+"pt": "Visível",
+"ru": "Виден",
+"fr": "Affiché",
+"id": "Tampil"
+},
+{
+"ar": "مخفي",
+"en": "Hidden",
+"tr": "Gizli",
+"es": "Oculto",
+"pt": "Oculto",
+"ru": "Скрыт",
+"fr": "Masqué",
+"id": "Sembunyi"
+},
+{
+"ar": "حساسية النظر: ",
+"en": "Look sensitivity: ",
+"tr": "Bakış hassasiyeti: ",
+"es": "Sensibilidad de visión: ",
+"pt": "Sensibilidade da câmera: ",
+"ru": "Чувствительность обзора: ",
+"fr": "Sensibilité de la vue : ",
+"id": "Sensitivitas pandangan: "
+},
+{
+"ar": "وضوح الأزرار: ",
+"en": "Button visibility: ",
+"tr": "Düğme görünürlüğü: ",
+"es": "Visibilidad de botones: ",
+"pt": "Visibilidade dos botões: ",
+"ru": "Видимость кнопок: ",
+"fr": "Visibilité des boutons : ",
+"id": "Kejelasan tombol: "
+},
+{
+"ar": "الاهتزاز: ",
+"en": "Vibration: ",
+"tr": "Titreşim: ",
+"es": "Vibración: ",
+"pt": "Vibração: ",
+"ru": "Вибрация: ",
+"fr": "Vibration : ",
+"id": "Getar: "
+},
+{
+"ar": "يعمل",
+"en": "On",
+"tr": "Açık",
+"es": "Activada",
+"pt": "Ligada",
+"ru": "Вкл",
+"fr": "Activée",
+"id": "Aktif"
+},
+{
+"ar": "متوقف",
+"en": "Off",
+"tr": "Kapalı",
+"es": "Desactivada",
+"pt": "Desligada",
+"ru": "Выкл",
+"fr": "Désactivée",
+"id": "Mati"
+},
+{
+"ar": "ابدأ اللعب",
+"en": "Start game",
+"tr": "Oyuna başla",
+"es": "Empezar",
+"pt": "Iniciar jogo",
+"ru": "Начать игру",
+"fr": "Jouer",
+"id": "Mulai main"
+},
+{
+"ar": "الصعوبة: ",
+"en": "Difficulty: ",
+"tr": "Zorluk: ",
+"es": "Dificultad: ",
+"pt": "Dificuldade: ",
+"ru": "Сложность: ",
+"fr": "Difficulté : ",
+"id": "Kesulitan: "
+},
+{
+"ar": "لعب جماعي LAN",
+"en": "LAN co-op",
+"tr": "LAN ile çok oyunculu",
+"es": "Cooperativo LAN",
+"pt": "Cooperativo LAN",
+"ru": "Кооператив по LAN",
+"fr": "Coopération LAN",
+"id": "Co-op LAN"
+},
+{
+"ar": "خروج",
+"en": "Quit",
+"tr": "Çıkış",
+"es": "Salir",
+"pt": "Sair",
+"ru": "Выход",
+"fr": "Quitter",
+"id": "Keluar"
+},
+{
+"ar": "تحديث جديد متوفر",
+"en": "New update available",
+"tr": "Yeni güncelleme var",
+"es": "Nueva actualización disponible",
+"pt": "Nova atualização disponível",
+"ru": "Доступно обновление",
+"fr": "Nouvelle mise à jour disponible",
+"id": "Pembaruan baru tersedia"
+},
+{
+"ar": "التحديث جاهز",
+"en": "Update ready",
+"tr": "Güncelleme hazır",
+"es": "Actualización lista",
+"pt": "Atualização pronta",
+"ru": "Обновление готово",
+"fr": "Mise à jour prête",
+"id": "Pembaruan siap"
+},
+{
+"ar": "مستشفى مهجور... وشيء ما زال فيه\\nيُفضَّل استخدام سماعات الرأس",
+"en": "An abandoned hospital... and something still lives in it\\nHeadphones recommended",
+"tr": "Terk edilmiş bir hastane... ve içinde hâlâ bir şey var\nKulaklık önerilir",
+"es": "Un hospital abandonado... y algo aún vive en él\nSe recomiendan auriculares",
+"pt": "Um hospital abandonado... e algo ainda vive nele\nRecomenda-se usar fones de ouvido",
+"ru": "Заброшенная больница... и что-то всё ещё живёт в ней\nРекомендуются наушники",
+"fr": "Un hôpital abandonné... et quelque chose y vit encore\nCasque recommandé",
+"id": "Rumah sakit terbengkalai... dan sesuatu masih hidup di dalamnya\nDisarankan memakai headphone"
+},
+{
+"ar": "توقفت اللعبة في المرة السابقة عند: %s\\nشُغّلت الآن بأخف رسوم",
+"en": "The game stopped last time at: %s\\nIt now runs on the lightest graphics"
+},
+{
+"ar": "\\nأفضل وقت للهروب (%s): %s",
+"en": "\\nBest escape time (%s): %s"
+},
+{
+"ar": "\\nلم يعمل التحديث الأخير فرجعت اللعبة إلى النسخة السابقة",
+"en": "\\nThe last update failed, so the game went back to the previous version"
+},
+{
+"ar": "المناوبة الأخيرة",
+"en": "Last Shift",
+"tr": "Last Shift",
+"es": "Last Shift",
+"pt": "Last Shift",
+"ru": "Last Shift",
+"fr": "Last Shift",
+"id": "Last Shift"
+},
+{
+"ar": "التحديثات",
+"en": "Updates",
+"tr": "Güncellemeler",
+"es": "Actualizaciones",
+"pt": "Atualizações",
+"ru": "Обновления",
+"fr": "Mises à jour",
+"id": "Pembaruan"
+},
+{
+"ar": "  (يتوفر تحديث)",
+"en": "  (update available)"
+},
+{
+"ar": "رجوع",
+"en": "Back",
+"tr": "Geri",
+"es": "Volver",
+"pt": "Voltar",
+"ru": "Назад",
+"fr": "Retour",
+"id": "Kembali"
+},
+{
+"ar": "اضغط على أي خيار لتغييره",
+"en": "Tap any option to change it",
+"tr": "Değiştirmek için bir seçeneğe dokun",
+"es": "Toca una opción para cambiarla",
+"pt": "Toque numa opção para alterá-la",
+"ru": "Нажмите на пункт, чтобы изменить",
+"fr": "Touchez une option pour la changer",
+"id": "Ketuk opsi untuk mengubahnya"
+},
+{
+"ar": "إلغاء التنزيل",
+"en": "Cancel download"
+},
+{
+"ar": "أعد تشغيل اللعبة الآن",
+"en": "Restart the game now"
+},
+{
+"ar": "لاحقاً",
+"en": "Later"
+},
+{
+"ar": "حدّث الآن",
+"en": "Update now",
+"tr": "Şimdi güncelle",
+"es": "Actualizar ahora",
+"pt": "Atualizar agora",
+"ru": "Обновить сейчас",
+"fr": "Mettre à jour",
+"id": "Perbarui sekarang"
+},
+{
+"ar": "تنزيل التحديث",
+"en": "Download update"
+},
+{
+"ar": "تحقق الآن",
+"en": "Check now",
+"tr": "Şimdi kontrol et",
+"es": "Comprobar ahora",
+"pt": "Verificar agora",
+"ru": "Проверить сейчас",
+"fr": "Vérifier maintenant",
+"id": "Periksa sekarang"
+},
+{
+"ar": "الفحص عند فتح اللعبة: ",
+"en": "Check on startup: "
+},
+{
+"ar": "100%  ·  اكتمل",
+"en": "100%  ·  done"
+},
+{
+"ar": "العبوا معاً (حتى 4 لاعبين) على شبكة Wi-Fi نفسها\\nأو على نقطة اتصال أحد الهواتف",
+"en": "Play together (up to 4 players) on the same Wi-Fi\\nor on one phone's hotspot"
+},
+{
+"ar": "إنشاء غرفة",
+"en": "Create a room",
+"tr": "Oda oluştur",
+"es": "Crear sala",
+"pt": "Criar sala",
+"ru": "Создать комнату",
+"fr": "Créer une salle",
+"id": "Buat ruangan"
+},
+{
+"ar": "الانضمام إلى غرفة",
+"en": "Join a room",
+"tr": "Odaya katıl",
+"es": "Unirse a una sala",
+"pt": "Entrar numa sala",
+"ru": "Войти в комнату",
+"fr": "Rejoindre une salle",
+"id": "Gabung ruangan"
+},
+{
+"ar": "تعذر إنشاء الغرفة. أغلق أي نسخة أخرى من اللعبة وحاول مجدداً",
+"en": "Could not create the room. Close any other copy of the game and try again"
+},
+{
+"ar": "لا يوجد اتصال بشبكة محلية",
+"en": "No local network connection"
+},
+{
+"ar": "غرفتك جاهزة",
+"en": "Your room is ready"
+},
+{
+"ar": "عنوان الغرفة: %s\\nاللاعبون: %d من %d",
+"en": "Room address: %s\\nPlayers: %d of %d"
+},
+{
+"ar": "ابدأ مع الجميع",
+"en": "Start with everyone",
+"tr": "Herkesle başla",
+"es": "Empezar con todos",
+"pt": "Começar com todos",
+"ru": "Начать со всеми",
+"fr": "Commencer avec tous",
+"id": "Mulai bersama semua"
+},
+{
+"ar": "ابدأ وحدك",
+"en": "Start alone",
+"tr": "Tek başına başla",
+"es": "Empezar solo",
+"pt": "Começar sozinho",
+"ru": "Начать одному",
+"fr": "Commencer seul",
+"id": "Mulai sendiri"
+},
+{
+"ar": "إلغاء الغرفة",
+"en": "Close the room"
+},
+{
+"ar": "انضم: \\u2066%s\\u2069  (%d/4)",
+"en": "Join: ⁦%s⁩  (%d/4)"
+},
+{
+"ar": "كتابة العنوان يدوياً",
+"en": "Type the address manually"
+},
+{
+"ar": "جارٍ البحث على الشبكة...",
+"en": "Searching the network..."
+},
+{
+"ar": "\\nعلى الأيفون قد لا تظهر الغرفة: اكتب العنوان يدوياً",
+"en": "\\nOn iPhone the room may not appear: type the address manually"
+},
+{
+"ar": "البحث عن غرفة",
+"en": "Find a room",
+"tr": "Oda ara",
+"es": "Buscar sala",
+"pt": "Procurar sala",
+"ru": "Найти комнату",
+"fr": "Chercher une salle",
+"id": "Cari ruangan"
+},
+{
+"ar": "اختر الغرفة",
+"en": "Choose a room"
+},
+{
+"ar": "عنوان الغرفة",
+"en": "Room address"
+},
+{
+"ar": "اكتب العنوان الظاهر على جهاز صاحب الغرفة",
+"en": "Type the address shown on the host's device"
+},
+{
+"ar": "اتصال",
+"en": "Connect"
+},
+{
+"ar": "العنوان غير صحيح",
+"en": "Invalid address"
+},
+{
+"ar": "جارٍ الاتصال...",
+"en": "Connecting..."
+},
+{
+"ar": "إلغاء",
+"en": "Cancel",
+"tr": "İptal",
+"es": "Cancelar",
+"pt": "Cancelar",
+"ru": "Отмена",
+"fr": "Annuler",
+"id": "Batal"
+},
+{
+"ar": "لم يتم العثور على غرفة في هذا العنوان",
+"en": "No room found at this address"
+},
+{
+"ar": "تم الانضمام",
+"en": "Joined"
+},
+{
+"ar": "أنت اللاعب %d  ·  اللاعبون: %d من 4\\nبانتظار أن يبدأ صاحب الغرفة...",
+"en": "You are player %d  ·  Players: %d of 4\\nWaiting for the host to start..."
+},
+{
+"ar": "مغادرة الغرفة",
+"en": "Leave the room",
+"tr": "Odadan ayrıl",
+"es": "Salir de la sala",
+"pt": "Sair da sala",
+"ru": "Покинуть комнату",
+"fr": "Quitter la salle",
+"id": "Keluar ruangan"
+},
+{
+"ar": "لحظة...",
+"en": "One moment..."
+},
+{
+"ar": "بانتظار بقية اللاعبين",
+"en": "Waiting for the other players"
+},
+{
+"ar": "مغادرة",
+"en": "Leave",
+"tr": "Ayrıl",
+"es": "Salir",
+"pt": "Sair",
+"ru": "Выйти",
+"fr": "Quitter",
+"id": "Keluar"
+},
+{
+"ar": "تعاونوا: ابحثوا عن 3 فيوزات. من يسقط ينقذه زميله.",
+"en": "Work together: find 3 fuses. If someone falls, a teammate can revive them.",
+"tr": "Birlikte çalışın: 3 sigorta bulun. Düşen birini takım arkadaşı kaldırabilir.",
+"es": "Cooperad: encontrad 3 fusibles. Si alguien cae, un compañero puede levantarlo.",
+"pt": "Cooperem: encontrem 3 fusíveis. Se alguém cair, um colega pode reanimá-lo.",
+"ru": "Действуйте вместе: найдите 3 предохранителя. Упавшего может поднять напарник.",
+"fr": "Coopérez : trouvez 3 fusibles. Si quelqu'un tombe, un coéquipier peut le relever.",
+"id": "Bekerja samalah: temukan 3 sekring. Jika ada yang jatuh, rekan bisa menolongnya."
+},
+{
+"ar": "إذا اقترب منك ",
+"en": "If it comes close, "
+},
+{
+"ar": "اضغط مطولاً على «احبس نفسك»",
+"en": "press and hold \"Hold breath\""
+},
+{
+"ar": "اضغط مطولاً على المسافة لتحبس نفسك",
+"en": "press and hold Space to hold your breath"
+},
+{
+"ar": "سقطت! انتظر حتى ينقذك أحد زملائك",
+"en": "You fell! Wait for a teammate to revive you"
+},
+{
+"ar": "أنقذك زميلك. انهض!",
+"en": "Your teammate saved you. Get up!"
+},
+{
+"ar": "خرج أحدكم إلى الليل ونجا الفريق.",
+"en": "One of you made it out into the night and the team survived."
+},
+{
+"ar": "سقط الجميع.",
+"en": "Everyone has fallen."
+},
+{
+"ar": "\\n\\nالمستوى: %s   ·   مدة الجولة: %s   ·   الفيوزات: %d من 3\\n%s",
+"en": "\\n\\nLevel: %s   ·   Round time: %s   ·   Fuses: %d of 3\\n%s"
+},
+{
+"ar": "العب من جديد",
+"en": "Play again",
+"tr": "Tekrar oyna",
+"es": "Jugar de nuevo",
+"pt": "Jogar de novo",
+"ru": "Играть снова",
+"fr": "Rejouer",
+"id": "Main lagi"
+},
+{
+"ar": "\\nصاحب الغرفة يستطيع بدء جولة جديدة",
+"en": "\\nThe host can start a new round"
+},
+{
+"ar": "نجوتم",
+"en": "You survived",
+"tr": "Hayatta kaldınız",
+"es": "Sobrevivisteis",
+"pt": "Vocês sobreviveram",
+"ru": "Вы выжили",
+"fr": "Vous avez survécu",
+"id": "Kalian selamat"
+},
+{
+"ar": "انتهت الجولة",
+"en": "Round over"
+},
+{
+"ar": "استيقظتَ في الغرفة ١٣... المكان مظلم. ابحث حولك.  (%s)",
+"en": "You wake up in Room 13... It is dark. Look around.  (%s)"
+},
+{
+"ar": "ضع إبهامك يسار الشاشة لتمشي، وادفعه بعيداً لتجري",
+"en": "Put your thumb on the left of the screen to walk, and push it far to run"
+},
+{
+"ar": "متابعة",
+"en": "Resume",
+"tr": "Devam",
+"es": "Continuar",
+"pt": "Continuar",
+"ru": "Продолжить",
+"fr": "Reprendre",
+"id": "Lanjut"
+},
+{
+"ar": "خريطة المستشفى",
+"en": "Hospital map",
+"tr": "Hastane haritası",
+"es": "Mapa del hospital",
+"pt": "Mapa do hospital",
+"ru": "Карта больницы",
+"fr": "Plan de l'hôpital",
+"id": "Peta rumah sakit"
+},
+{
+"ar": "إعادة من البداية",
+"en": "Restart",
+"tr": "Baştan başla",
+"es": "Reiniciar",
+"pt": "Recomeçar",
+"ru": "Заново",
+"fr": "Recommencer",
+"id": "Ulangi"
+},
+{
+"ar": "القائمة الرئيسية",
+"en": "Main menu",
+"tr": "Ana menü",
+"es": "Menú principal",
+"pt": "Menu principal",
+"ru": "Главное меню",
+"fr": "Menu principal",
+"id": "Menu utama"
+},
+{
+"ar": "إعادة الجولة للجميع",
+"en": "Restart the round for everyone"
+},
+{
+"ar": "الحركة: WASD   الجري: Shift   الانحناء: C   التفاعل: E   المصباح: F   الزجاجة: G   الخريطة: M",
+"en": "Move: WASD   Run: Shift   Crouch: C   Use: E   Flashlight: F   Bottle: G   Map: M"
+},
+{
+"ar": "الإبهام الأيسر للحركة (ادفعه بعيداً للأمام لتجري)، والأيمن للنظر",
+"en": "Left thumb to move (push it far forward to run), right thumb to look"
+},
+{
+"ar": "\\nانتبه: اللعبة لا تتوقف في اللعب الجماعي",
+"en": "\\nCareful: the game does not pause in co-op"
+},
+{
+"ar": "استراحة",
+"en": "Pause",
+"tr": "Mola",
+"es": "Pausa",
+"pt": "Pausa",
+"ru": "Пауза",
+"fr": "Pause",
+"id": "Jeda"
+},
+{
+"ar": "لا تستطيع حمل أكثر من زجاجتين",
+"en": "You cannot carry more than two bottles"
+},
+{
+"ar": "زجاجة فارغة. ",
+"en": "Empty bottle. "
+},
+{
+"ar": "المس صورتها لترميها بعيداً وتشتّت انتباهه.",
+"en": "Touch its picture to throw it far away and distract it."
+},
+{
+"ar": "اضغط G لترميها وتشتّت انتباهه.",
+"en": "Press G to throw it and distract it."
+},
+{
+"ar": "المصباح اليدوي. ",
+"en": "Flashlight. "
+},
+{
+"ar": "المس صورة المصباح لتشغيله وإطفائه.",
+"en": "Touch the flashlight picture to turn it on and off."
+},
+{
+"ar": "اضغط F لتشغيله وإطفائه.",
+"en": "Press F to turn it on and off."
+},
+{
+"ar": "بطارية جديدة للمصباح",
+"en": "New flashlight battery"
+},
+{
+"ar": "فيوز (%d من 3)",
+"en": "Fuse (%d of 3)",
+"tr": "Sigorta (%d / 3)",
+"es": "Fusible (%d de 3)",
+"pt": "Fusível (%d de 3)",
+"ru": "Предохранитель (%d из 3)",
+"fr": "Fusible (%d sur 3)",
+"id": "Sekring (%d dari 3)"
+},
+{
+"ar": "وجد زميلك فيوزاً (%d من 3)",
+"en": "Your teammate found a fuse (%d of 3)"
+},
+{
+"ar": "...لست وحدك هنا",
+"en": "...You are not alone here"
+},
+{
+"ar": "...لستم وحدكم هنا",
+"en": "...None of you is alone here"
+},
+{
+"ar": "الكهرباء تعمل",
+"en": "Power is on",
+"tr": "Elektrik açık",
+"es": "Hay electricidad",
+"pt": "Energia ligada",
+"ru": "Электричество включено",
+"fr": "Le courant est rétabli",
+"id": "Listrik menyala"
+},
+{
+"ar": "تركيب الفيوز",
+"en": "Install fuse",
+"tr": "Sigortayı tak",
+"es": "Instalar fusible",
+"pt": "Instalar fusível",
+"ru": "Установить предохранитель",
+"fr": "Installer le fusible",
+"id": "Pasang sekring"
+},
+{
+"ar": "لوحة الكهرباء — ينقصها %d فيوزات",
+"en": "Power panel — %d fuses missing"
+},
+{
+"ar": "لوحة الكهرباء — ينقصها فيوز واحد",
+"en": "Power panel — one fuse missing"
+},
+{
+"ar": "اللوحة فارغة. ابحث عن الفيوزات.",
+"en": "The panel is empty. Find the fuses."
+},
+{
+"ar": "عادت الكهرباء! باب الخروج مفتوح الآن... اهربوا!",
+"en": "Power is back! The exit door is open now... run!"
+},
+{
+"ar": "عادت الكهرباء! باب الخروج مفتوح الآن... اهرب!",
+"en": "Power is back! The exit door is open now... run!"
+},
+{
+"ar": "خذ المصباح المضيء من الطاولة بجانب السرير",
+"en": "Take the lit flashlight from the table by the bed",
+"tr": "Yatağın yanındaki masadan yanan feneri al",
+"es": "Coge la linterna encendida de la mesa junto a la cama",
+"pt": "Pegue a lanterna acesa da mesa ao lado da cama",
+"ru": "Возьмите горящий фонарик со стола у кровати",
+"fr": "Prends la lampe allumée sur la table près du lit",
+"id": "Ambil senter yang menyala dari meja di samping tempat tidur"
+},
+{
+"ar": "اهرب من باب الخروج",
+"en": "Escape through the exit door",
+"tr": "Çıkış kapısından kaç",
+"es": "Escapa por la puerta de salida",
+"pt": "Fuja pela porta de saída",
+"ru": "Бегите через выходную дверь",
+"fr": "Fuis par la porte de sortie",
+"id": "Kabur lewat pintu keluar"
+},
+{
+"ar": "اعثر على 3 فيوزات (0/3)",
+"en": "Find 3 fuses (0/3)",
+"tr": "3 sigorta bul (0/3)",
+"es": "Encuentra 3 fusibles (0/3)",
+"pt": "Encontre 3 fusíveis (0/3)",
+"ru": "Найдите 3 предохранителя (0/3)",
+"fr": "Trouve 3 fusibles (0/3)",
+"id": "Temukan 3 sekring (0/3)"
+},
+{
+"ar": "اعثر على الفيوزات (%d/3)",
+"en": "Find the fuses (%d/3)",
+"tr": "Sigortaları bul (%d/3)",
+"es": "Encuentra los fusibles (%d/3)",
+"pt": "Encontre os fusíveis (%d/3)",
+"ru": "Найдите предохранители (%d/3)",
+"fr": "Trouve les fusibles (%d/3)",
+"id": "Temukan sekring (%d/3)"
+},
+{
+"ar": "ركّب الفيوزات في لوحة الكهرباء آخر الممر",
+"en": "Install the fuses in the power panel at the end of the hall",
+"tr": "Sigortaları koridorun sonundaki elektrik panosuna tak",
+"es": "Instala los fusibles en el panel eléctrico al final del pasillo",
+"pt": "Instale os fusíveis no quadro de energia no fim do corredor",
+"ru": "Установите предохранители в электрощит в конце коридора",
+"fr": "Installe les fusibles dans le tableau électrique au bout du couloir",
+"id": "Pasang sekring di panel listrik di ujung lorong"
+},
+{
+"ar": "أمامك",
+"en": "ahead of you"
+},
+{
+"ar": "خلفك",
+"en": "behind you"
+},
+{
+"ar": "على يمينك",
+"en": "on your right"
+},
+{
+"ar": "على يسارك",
+"en": "on your left"
+},
+{
+"ar": "تلميح: أقرب فيوز %s على بعد نحو %d متراً",
+"en": "Hint: the nearest fuse is %s, about %d meters away"
+},
+{
+"ar": "أمسك بك",
+"en": "It got you",
+"tr": "Seni yakaladı",
+"es": "Te atrapó",
+"pt": "Pegou você",
+"ru": "Он поймал вас",
+"fr": "Il t'a eu",
+"id": "Kamu tertangkap"
+},
+{
+"ar": "انحنِ لتتسلل، واحبس نفسك في الخزانة، وشتّته بالزجاجات.\\n\\nالمستوى: %s   ·   صمدت: %s   ·   الفيوزات: %d من 3",
+"en": "Crouch to sneak, hold your breath in a locker, and distract it with bottles.\\n\\nLevel: %s   ·   Survived: %s   ·   Fuses: %d of 3"
+},
+{
+"ar": "حاول مجدداً",
+"en": "Try again",
+"tr": "Tekrar dene",
+"es": "Inténtalo de nuevo",
+"pt": "Tente de novo",
+"ru": "Попробовать снова",
+"fr": "Réessayer",
+"id": "Coba lagi"
+},
+{
+"ar": "خرجت إلى الليل... لكن باب الغرفة ١٣ ما زال مفتوحاً.\\n\\nالمستوى: %s   ·   وقتك: %s\\n",
+"en": "You made it out into the night... but the door of Room 13 is still open.\\n\\nLevel: %s   ·   Your time: %s\\n"
+},
+{
+"ar": "رقم قياسي جديد!",
+"en": "New record!"
+},
+{
+"ar": "أفضل وقت لك: %s",
+"en": "Your best time: %s"
+},
+{
+"ar": "نجوت",
+"en": "You made it",
+"tr": "Kurtuldun",
+"es": "Lo lograste",
+"pt": "Você conseguiu",
+"ru": "Вы выбрались",
+"fr": "Tu as survécu",
+"id": "Kamu selamat"
+},
+{
+"ar": "مرات المطاردة: %d   ·   مرات الاختباء: %d   ·   زجاجات رميتها: %d",
+"en": "Chases: %d   ·   Hides: %d   ·   Bottles thrown: %d"
+},
+{
+"ar": "الغرفة ١٣",
+"en": "Room 13"
+},
+{
+"ar": "العنبر",
+"en": "Ward"
+},
+{
+"ar": "المخزن",
+"en": "Storage"
+},
+{
+"ar": "المكتب",
+"en": "Office"
+},
+{
+"ar": "الحمامات",
+"en": "Restrooms"
+},
+{
+"ar": "العمليات",
+"en": "Surgery"
+},
+{
+"ar": "مخطط الإخلاء — الطابق الأرضي",
+"en": "Evacuation plan — ground floor"
+},
+{
+"ar": "مخرج",
+"en": "Exit"
+},
+{
+"ar": "خزانة للاختباء",
+"en": "Hiding locker"
+},
+{
+"ar": "تعذر الاتصال بالغرفة",
+"en": "Could not connect to the room"
+},
+{
+"ar": "انقطع الاتصال بصاحب الغرفة",
+"en": "Lost connection to the host"
+},
+{
+"ar": "نسخة اللعبة مختلفة",
+"en": "Different game version"
+},
+{
+"ar": "اللعبة بدأت بالفعل",
+"en": "The game has already started"
+},
+{
+"ar": "إنقاذ اللاعب %d",
+"en": "Revive player %d"
+},
+{
+"ar": "لاعب %d",
+"en": "Player %d"
+},
+{
+"ar": "\\nيحتاج إلى مساعدة!",
+"en": "\\nNeeds help!"
+},
+{
+"ar": "التقط نفسك",
+"en": "Catch your breath",
+"tr": "Nefes al",
+"es": "Recupera el aliento",
+"pt": "Recupere o fôlego",
+"ru": "Отдышись",
+"fr": "Reprends ton souffle",
+"id": "Atur napas"
+},
+{
+"ar": "احبس نفسك",
+"en": "Hold your breath",
+"tr": "Nefesini tut",
+"es": "Aguanta la respiración",
+"pt": "Prenda a respiração",
+"ru": "Задержи дыхание",
+"fr": "Retiens ton souffle",
+"id": "Tahan napas"
+},
+{
+"ar": "تعذر بدء التنزيل",
+"en": "Could not start the download"
+},
+{
+"ar": "توقف التنزيل. تأكد من الإنترنت",
+"en": "Download stopped. Check your internet"
+},
+{
+"ar": "لم يكتمل التنزيل. تأكد من الإنترنت والمساحة الفارغة",
+"en": "Download incomplete. Check your internet and free space"
+},
+{
+"ar": "الملف المنزَّل لا يطابق الإصدار فحُذف. حاول مجدداً",
+"en": "The downloaded file does not match the version and was deleted. Try again"
+},
+{
+"ar": "تعذر حفظ التحديث. تأكد من المساحة الفارغة",
+"en": "Could not save the update. Check your free space"
+},
+{
+"ar": " (بناء %d)",
+"en": " (build %d)"
+},
+{
+"ar": "نسختك: ",
+"en": "Your version: "
+},
+{
+"ar": "جارٍ التحقق...",
+"en": "Checking..."
+},
+{
+"ar": "لديك أحدث نسخة",
+"en": "You have the latest version"
+},
+{
+"ar": "تعذر التحقق. تأكد من اتصال الإنترنت وحاول مجدداً",
+"en": "Could not check. Check your internet connection and try again"
+},
+{
+"ar": "جارٍ تنزيل التحديث... \\u2066%d%%\\u2069\\nلا تغلق اللعبة",
+"en": "Downloading the update... ⁦%d%%⁩\\nDo not close the game"
+},
+{
+"ar": "اكتمل التحديث. أغلق اللعبة وافتحها ليبدأ العمل",
+"en": "Update complete. Close the game and open it again to apply it"
+},
+{
+"ar": "يتوفر تحديث: ",
+"en": "Update available: "
+},
+{
+"ar": "إضافات فقط (%s) تُحمَّل من داخل اللعبة دون إعادة تثبيت\\nوتبقى إعداداتك",
+"en": "Only additions (%s) are downloaded inside the game, no reinstall\\nand your settings stay"
+},
+{
+"ar": "هذا التحديث يحتاج تثبيتاً كاملاً لمرة واحدة\\n",
+"en": "This update needs a one-time full install\\n"
+},
+{
+"ar": "نزّل ملف الأيفون وثبّته بالأداة التي ثبّت بها اللعبة",
+"en": "Download the iPhone file and install it with the tool you used to install the game"
+},
+{
+"ar": "نزّل الملف وفكّ ضغطه فوق النسخة القديمة",
+"en": "Download the file and unzip it over the old version"
+},
+{
+"ar": "توقيعه مختلف: احذف اللعبة أولاً ثم ثبّت الملف (تُمسح الإعدادات)",
+"en": "Its signature is different: delete the game first, then install the file (settings are erased)"
+},
+{
+"ar": "بعد التنزيل افتح الملف واضغط «تحديث». تبقى إعداداتك",
+"en": "After the download, open the file and tap \"Update\". Your settings stay"
+},
+{
+"ar": "اضغط «تحقق الآن»",
+"en": "Tap \"Check now\""
+},
+{
+"ar": "أداء (سناب 680)",
+"en": "Performance (Snapdragon 680)",
+"tr": "Performans (Snapdragon 680)",
+"es": "Rendimiento (Snapdragon 680)",
+"pt": "Desempenho (Snapdragon 680)",
+"ru": "Производительность (Snapdragon 680)",
+"fr": "Performance (Snapdragon 680)",
+"id": "Performa (Snapdragon 680)"
+},
+{
+"ar": "متوسطة",
+"en": "Medium",
+"tr": "Orta",
+"es": "Media",
+"pt": "Média",
+"ru": "Средняя",
+"fr": "Moyenne",
+"id": "Sedang"
+},
+{
+"ar": "خافتة",
+"en": "Dim",
+"tr": "Soluk",
+"es": "Tenue",
+"pt": "Suave",
+"ru": "Тусклые",
+"fr": "Discrets",
+"id": "Redup"
+},
+{
+"ar": "واضحة",
+"en": "Clear",
+"tr": "Belirgin",
+"es": "Nítidos",
+"pt": "Nítidos",
+"ru": "Чёткие",
+"fr": "Nets",
+"id": "Jelas"
+},
+{
+"ar": "سهل",
+"en": "Easy",
+"tr": "Kolay",
+"es": "Fácil",
+"pt": "Fácil",
+"ru": "Легко",
+"fr": "Facile",
+"id": "Mudah"
+},
+{
+"ar": "كابوس",
+"en": "Nightmare",
+"tr": "Kâbus",
+"es": "Pesadilla",
+"pt": "Pesadelo",
+"ru": "Кошмар",
+"fr": "Cauchemar",
+"id": "Mimpi buruk"
+},
+{
+"ar": "اللغة: ",
+"en": "Language: ",
+"tr": "Dil: ",
+"es": "Idioma: ",
+"pt": "Idioma: ",
+"ru": "Язык: ",
+"fr": "Langue : ",
+"id": "Bahasa: "
+}
+]

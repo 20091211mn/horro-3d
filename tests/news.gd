@@ -78,5 +78,26 @@ func _run() -> void:
 	check(game.get_viewport().use_occlusion_culling, "walls hide what is behind them")
 	var occluders: int = game.level.find_children("*", "OccluderInstance3D", true, false).size()
 	check(occluders > 20, "walls carry occluders (%d)" % occluders)
+	# languages
+	Lang.install()
+	var holes := 0
+	for row in LangTable.ROWS:
+		var want: int = (row[0] as String).count("%")
+		for c in LangTable.CODES.size():
+			var text: String = row[c + 1]
+			if text != "" and text.count("%") != want:
+				holes += 1
+				print("placeholder mismatch: ", row[0].left(30), " / ", LangTable.CODES[c])
+	check(holes == 0, "every translation keeps the same placeholders")
+	Lang.apply("en")
+	check(game.tr("ابدأ اللعب") == "Start game", "English: " + game.tr("ابدأ اللعب"))
+	Lang.apply("tr")
+	check(game.tr("ابدأ اللعب") == "Oyuna başla", "Turkish: " + game.tr("ابدأ اللعب"))
+	check(game.tr("غادر أحد اللاعبين") == "A player left", "a missing cell falls back to English")
+	check(game.tr("جارٍ التحميل...") != "جارٍ التحميل...", "Turkish loading text")
+	Lang.apply("ar")
+	check(game.tr("ابدأ اللعب") == "ابدأ اللعب", "Arabic stays Arabic")
+	for code in Lang.ORDER:
+		check(Lang.NAMES.has(code), "language %s has a name" % code)
 	print("RESULT: %d failure(s)" % fails)
 	get_tree().quit(1 if fails else 0)

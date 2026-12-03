@@ -344,7 +344,7 @@ func _locker(pos: Vector3, yaw: float) -> void:
 	var ext := Vector2(absf(cos(a)) * 0.78 + absf(sin(a)) * 0.6, absf(sin(a)) * 0.78 + absf(cos(a)) * 0.6)
 	blockers.append(Rect2(pos.x - ext.x * 0.5, pos.z - ext.y * 0.5, ext.x, ext.y))
 	var it := Interactable.make(self, Vector3(0.76, 2.05, 0.58), pos + Vector3(0, 1.03, 0),
-		func() -> String: return "الاختباء في الخزانة",
+		func() -> String: return tr("الاختباء في الخزانة"),
 		func() -> void: game.player.enter_locker(n), true)
 	it.rotation_degrees.y = yaw
 	n.set_meta("body", it)
@@ -506,7 +506,7 @@ func _lighting() -> void:
 	# exit sign
 	exit_sign_mat = Mats.glow(Color(0.9, 0.08, 0.03), 1.6)
 	Build.box(self, Vector3(0.74, 0.26, 0.06), Vector3(0, 2.74, -29.86), exit_sign_mat)
-	_label("مَخْرَج", Vector3(0, 2.74, -29.82), 0, 0.0034, Color(1, 0.95, 0.9), true)
+	_label(tr("مَخْرَج"), Vector3(0, 2.74, -29.82), 0, 0.0034, Color(1, 0.95, 0.9), true)
 	var el := OmniLight3D.new()
 	el.position = Vector3(0, 2.55, -29.3)
 	el.light_color = Color(1.0, 0.15, 0.08)
@@ -606,11 +606,11 @@ func _label(text: String, pos: Vector3, yaw: float, px: float, color: Color, uns
 
 func _story_objects() -> void:
 	var blood := Color(0.36, 0.015, 0.008, 0.95)
-	_label("لا تنظر خلفك", Vector3(-4.35, 1.75, -6.885), 0, 0.0056, blood)
-	_label("هو يسمع خطواتك", Vector3(-11.0, 1.7, -17.885), 0, 0.0045, blood)
-	_label("١٣", Vector3(0.0, 2.72, 1.885), 180, 0.004, Color(0.05, 0.05, 0.04))
-	var signs := [["المشرحة", Vector3(-5.0, 2.74, -17.88), 0.0], ["غرفة العمليات", Vector3(5.0, 2.74, -17.88), 0.0],
-		["← المشرحة      العمليات →", Vector3(0, 2.62, -17.88), 0.0]]
+	_label(tr("لا تنظر خلفك"), Vector3(-4.35, 1.75, -6.885), 0, 0.0056, blood)
+	_label(tr("هو يسمع خطواتك"), Vector3(-11.0, 1.7, -17.885), 0, 0.0045, blood)
+	_label(tr("١٣"), Vector3(0.0, 2.72, 1.885), 180, 0.004, Color(0.05, 0.05, 0.04))
+	var signs := [[tr("المشرحة"), Vector3(-5.0, 2.74, -17.88), 0.0], [tr("غرفة العمليات"), Vector3(5.0, 2.74, -17.88), 0.0],
+		[tr("← المشرحة      العمليات →"), Vector3(0, 2.62, -17.88), 0.0]]
 	for s in signs:
 		if str(s[0]).begins_with("←"):
 			continue
@@ -632,20 +632,20 @@ func _story_objects() -> void:
 		f.visible = false
 		panel_fuses.append(f)
 		f.set_meta("dynamic", true)
-	_label("لوحة الكهرباء", Vector3(px + 0.13, 2.14, -28.6), 90, 0.0026, Color(0.85, 0.75, 0.2))
+	_label(tr("لوحة الكهرباء"), Vector3(px + 0.13, 2.14, -28.6), 90, 0.0026, Color(0.85, 0.75, 0.2))
 	Interactable.make(self, Vector3(0.3, 0.95, 0.8), Vector3(px + 0.15, 1.35, -28.6),
 		func() -> String: return game.panel_prompt(), func() -> void: game.use_panel())
 	Build.tube(self, Vector3(px + 0.06, 1.8, -28.6), Vector3(px + 0.06, 3.2, -28.6), 0.03, Props.rust())
 
-	_pickup("flashlight", Vector3(-2.45, 0.78, 4.3), "التقاط المصباح اليدوي")
+	_pickup("flashlight", Vector3(-2.45, 0.78, 4.3), tr("التقاط المصباح اليدوي"))
 	for p in [Vector3(-3.75, 0.66, 0.4), Vector3(2.35, 1.23, -6.4), Vector3(7.7, 0.945, -10.1), Vector3(-9.8, 0.91, -17.35), Vector3(4.2, 0.93, -24.5)]:
-		_pickup("battery", p, "التقاط بطارية")
-	_note(Vector3(-2.47, 0.73, 4.7), "ملاحظة بجانب السرير",
-		"إلى من يستيقظ هنا...\n\nقطعوا الكهرباء وأقفلوا باب الخروج في آخر الممر.\nتحتاج إلى ثلاثة فيوزات لتشغيل اللوحة.\n\nخذ المصباح. وإذا سمعت أنفاساً... اختبئ في خزانة.")
-	_note(Vector3(-5.9, 0.795, -10.55), "سجل الطبيب المناوب",
-		"الليلة السابعة.\n\nالمريض في الغرفة ١٣ لم يعد يشبه البشر. يسمع وقع الأقدام من آخر الممر، فلا تركض إلا إذا رآك.\n\nوزّعت الفيوزات: واحد هنا في مكتبي، وواحد في المشرحة، والأخير في غرفة العمليات.")
-	_note(Vector3(2.35, 1.19, -6.2), "ورقة ممزقة",
-		"...ضوء المصباح يجذبه من بعيد.\nأطفئه حين يقترب.\n\nلا يستطيع رؤيتك داخل الخزانة، ما لم يرَك وأنت تدخلها.\n\nارمِ زجاجة بعيداً وسيذهب نحو صوت تحطمها.")
+		_pickup("battery", p, tr("التقاط بطارية"))
+	_note(Vector3(-2.47, 0.73, 4.7), tr("ملاحظة بجانب السرير"),
+		tr("إلى من يستيقظ هنا...\n\nقطعوا الكهرباء وأقفلوا باب الخروج في آخر الممر.\nتحتاج إلى ثلاثة فيوزات لتشغيل اللوحة.\n\nخذ المصباح. وإذا سمعت أنفاساً... اختبئ في خزانة."))
+	_note(Vector3(-5.9, 0.795, -10.55), tr("سجل الطبيب المناوب"),
+		tr("الليلة السابعة.\n\nالمريض في الغرفة ١٣ لم يعد يشبه البشر. يسمع وقع الأقدام من آخر الممر، فلا تركض إلا إذا رآك.\n\nوزّعت الفيوزات: واحد هنا في مكتبي، وواحد في المشرحة، والأخير في غرفة العمليات."))
+	_note(Vector3(2.35, 1.19, -6.2), tr("ورقة ممزقة"),
+		tr("...ضوء المصباح يجذبه من بعيد.\nأطفئه حين يقترب.\n\nلا يستطيع رؤيتك داخل الخزانة، ما لم يرَك وأنت تدخلها.\n\nارمِ زجاجة بعيداً وسيذهب نحو صوت تحطمها."))
 
 func _fuse_model(pos: Vector3) -> Node3D:
 	var n := Node3D.new()
@@ -664,9 +664,9 @@ func place_loot(seed_value: int, difficulty: int) -> void:
 		return
 	loot = Rules.layout(seed_value, difficulty)
 	for spot in loot.fuses:
-		_pickup("fuse", spot[0], "التقاط الفيوز")
+		_pickup("fuse", spot[0], tr("التقاط الفيوز"))
 	for spot in loot.bottles:
-		_pickup("bottle", spot[0], "التقاط الزجاجة")
+		_pickup("bottle", spot[0], tr("التقاط الزجاجة"))
 	if _cheap:
 		_cull_lights()
 
@@ -772,7 +772,7 @@ func _note(pos: Vector3, title: String, body: String) -> void:
 	for i in 8:
 		Build.box(self, Vector3(0.14 - (i % 3) * 0.02, 0.001, 0.006), pos + Vector3(0, 0.003, -0.09 + i * 0.025).rotated(Vector3.ZERO.direction_to(Vector3.UP), 0.0), Mats.flat(Color(0.07, 0.06, 0.05), 0.9), Vector3(0, yaw, 0), 0.0004)
 	var it := Interactable.make(self, Vector3(0.3, 0.12, 0.34), pos,
-		func() -> String: return "قراءة: " + title,
+		func() -> String: return tr("قراءة: ") + title,
 		func() -> void: game.hud.show_note(title, body))
 	it.set_meta("kind", "note")
 

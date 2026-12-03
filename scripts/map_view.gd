@@ -51,7 +51,7 @@ func _draw() -> void:
 	draw_rect(Rect2(paper.position + Vector2(8, 10), paper.size), Color(0, 0, 0, 0.5))
 	draw_rect(paper, Color(0.72, 0.66, 0.5))
 	draw_rect(paper.grow(-7.0), Color(INK, 0.45), false, 1.5)
-	draw_string(_font, Vector2(size.x * 0.5 - 250, 36), "مخطط الإخلاء — الطابق الأرضي", HORIZONTAL_ALIGNMENT_CENTER, 500, 24, Color(0.9, 0.84, 0.66))
+	draw_string(_font, Vector2(size.x * 0.5 - 250, 36), tr("مخطط الإخلاء — الطابق الأرضي"), HORIZONTAL_ALIGNMENT_CENTER, 500, 24, Color(0.9, 0.84, 0.66))
 	for wall in game.level.plan:
 		draw_line(to_screen(wall[0]), to_screen(wall[1]), INK, maxf(0.2 * _scale, 3.0))
 	for door in game.level.doors:
@@ -66,11 +66,11 @@ func _draw() -> void:
 		var at := to_screen(Vector2(locker.global_position.x, locker.global_position.z))
 		draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(0.12, 0.28, 0.2))
 	for room in ROOMS:
-		_write(to_screen(room[1]), room[0], 19, Color(INK, 0.85))
+		_write(to_screen(room[1]), tr(room[0]), 19, Color(INK, 0.85))
 	var panel := to_screen(PANEL)
 	draw_rect(Rect2(panel - Vector2(7, 7), Vector2(14, 14)), Color(0.75, 0.45, 0.02))
-	_write(panel + Vector2(74, 14), "لوحة الكهرباء", 15, INK)
-	_write(to_screen(EXIT) + Vector2(48, 0), "مخرج", 19, RED)
+	_write(panel + Vector2(74, 14), tr("لوحة الكهرباء"), 15, INK)
+	_write(to_screen(EXIT) + Vector2(48, 0), tr("مخرج"), 19, RED)
 	# you are here, pointing the way you face
 	var me: Player = game.player
 	var here := to_screen(Vector2(me.global_position.x, me.global_position.z))
@@ -80,4 +80,4 @@ func _draw() -> void:
 	draw_arc(here, 17.0 + sin(_t * 4.0) * 3.0, 0, TAU, 40, Color(RED, 0.55), 2.0, true)
 	draw_colored_polygon(PackedVector2Array([here + way * 14.0, here - way * 9.0 + side * 9.0, here - way * 4.0, here - way * 9.0 - side * 9.0]), RED)
 	draw_rect(Rect2(paper.position.x + 18, paper.end.y - 30, 12, 12), Color(0.12, 0.28, 0.2))
-	_write(Vector2(paper.position.x + 96, paper.end.y - 24), "خزانة للاختباء", 15, INK)
+	_write(Vector2(paper.position.x + 96, paper.end.y - 24), tr("خزانة للاختباء"), 15, INK)

@@ -18,8 +18,8 @@ func setup(game_ref: Node, w: float, metal: bool) -> void:
 
 func _prompt() -> String:
 	if locked:
-		return "الباب مقفل — لا توجد كهرباء"
-	return "إغلاق الباب" if is_open else "فتح الباب"
+		return tr("الباب مقفل — لا توجد كهرباء")
+	return tr("إغلاق الباب") if is_open else tr("فتح الباب")
 
 func _use() -> void:
 	if locked:

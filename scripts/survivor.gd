@@ -54,7 +54,7 @@ func setup(game_ref: Node, peer_id: int, num: int) -> void:
 	_tag.position = Vector3(0, 2.0, 0)
 	add_child(_tag)
 	revive = Interactable.make(self, Vector3(0.9, 0.6, 1.2), Vector3(0, 0.3, 0),
-		func() -> String: return "إنقاذ اللاعب %d" % number,
+		func() -> String: return tr("إنقاذ اللاعب %d") % number,
 		func() -> void: game.coop.request_revive(peer))
 	revive.set_meta("kind", "revive")
 	revive.collision_layer = 0
@@ -126,7 +126,7 @@ func _refresh() -> void:
 	_body.visible = not hidden
 	_torch.visible = torch_on and not hidden and not downed
 	_tag.visible = not hidden
-	_tag.text = "لاعب %d" % number + ("\nيحتاج إلى مساعدة!" if downed else "")
+	_tag.text = tr("لاعب %d") % number + (tr("\nيحتاج إلى مساعدة!") if downed else "")
 	_tag.modulate = Color(1.0, 0.35, 0.25) if downed else Color(0.85, 0.9, 0.82, 0.75)
 	_tag.no_depth_test = downed          # a fallen friend can be found through walls
 	_tag.position.y = 0.95 if downed else (1.5 if crouching else 2.03)

@@ -5,6 +5,9 @@ class_name Rules
 enum { EASY, NORMAL, NIGHTMARE }
 const NAMES := ["سهل", "عادي", "كابوس"]
 
+static func name_of(level: int) -> String:
+	return TranslationServer.translate(NAMES[level])
+
 ## sight / hearing multipliers, hunter speeds, seconds of eye contact before it charges,
 ## seconds a battery lasts, seconds before it wakes on its own, bottles in the building,
 ## seconds between scares, seconds a held breath lasts, seconds of breathing it needs to hear

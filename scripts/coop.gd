@@ -57,7 +57,7 @@ func peer_left(id: int) -> void:
 		survivors.erase(id)
 		game.monster.forget(s)
 		s.queue_free()
-		game.hud.say("غادر أحد اللاعبين", 3.0)
+		game.hud.say(tr("غادر أحد اللاعبين"), 3.0)
 	if net.is_host:
 		_check_defeat()
 

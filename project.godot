@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="المناوبة الأخيرة"
+config/name="Last Shift"
 config/description="لعبة رعب ثلاثية الأبعاد بمنظور الشخص الأول"
 run/main_scene="res://boot.tscn"
 run/flush_stdout_on_print=true
@@ -11,7 +11,7 @@ config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
 config/icon="res://icon.png"
-config/version="2.6"
+config/version="3.0"
 
 [display]
 

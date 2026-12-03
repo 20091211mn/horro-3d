@@ -38,8 +38,8 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(func() -> void:
 		_quick_timeout(1)
 		_hello.rpc_id(1, PROTOCOL))
-	multiplayer.connection_failed.connect(func() -> void: _end("تعذر الاتصال بالغرفة"))
-	multiplayer.server_disconnected.connect(func() -> void: _end("انقطع الاتصال بصاحب الغرفة"))
+	multiplayer.connection_failed.connect(func() -> void: _end(tr("تعذر الاتصال بالغرفة")))
+	multiplayer.server_disconnected.connect(func() -> void: _end(tr("انقطع الاتصال بصاحب الغرفة")))
 
 func my_id() -> int:
 	return multiplayer.get_unique_id() if active else 1
@@ -136,7 +136,7 @@ func _hello(version: int) -> void:
 		return
 	var id := multiplayer.get_remote_sender_id()
 	if version != PROTOCOL or in_match:
-		_rejected.rpc_id(id, "نسخة اللعبة مختلفة" if version != PROTOCOL else "اللعبة بدأت بالفعل")
+		_rejected.rpc_id(id, tr("نسخة اللعبة مختلفة") if version != PROTOCOL else tr("اللعبة بدأت بالفعل"))
 		return
 	var number := 2
 	while number in players.values():

@@ -128,7 +128,7 @@ func download(system: String) -> void:
 	_shown = -1
 	status = DOWNLOADING
 	if _download.request(release + PATCHES[system], ["Cache-Control: no-cache"]) != OK:
-		_abort("تعذر بدء التنزيل")
+		_abort(tr("تعذر بدء التنزيل"))
 		return
 	changed.emit()
 
@@ -155,14 +155,14 @@ func _process(delta: float) -> void:
 	_still = 0.0 if got != _seen else _still + delta
 	_seen = got
 	if _still > STALL:
-		_abort("توقف التنزيل. تأكد من الإنترنت")
+		_abort(tr("توقف التنزيل. تأكد من الإنترنت"))
 	elif percent() != _shown:
 		_shown = percent()
 		changed.emit()
 
 func _downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_abort("لم يكتمل التنزيل. تأكد من الإنترنت والمساحة الفارغة")
+		_abort(tr("لم يكتمل التنزيل. تأكد من الإنترنت والمساحة الفارغة"))
 		return
 	_drop_request()          # closes the file before it is read back
 	var part := BOOT.DIR + "/download.part"
@@ -171,12 +171,12 @@ func _downloaded(result: int, code: int, _headers: PackedStringArray, _body: Pac
 	if file:
 		file.close()
 	if size != int(_want.size) or FileAccess.get_sha256(part) != _want.sha256:
-		_abort("الملف المنزَّل لا يطابق الإصدار فحُذف. حاول مجدداً")
+		_abort(tr("الملف المنزَّل لا يطابق الإصدار فحُذف. حاول مجدداً"))
 		return
 	var dir := DirAccess.open(BOOT.DIR)
 	if dir == null or dir.rename("download.part", _want.file) != OK \
 			or not BOOT.adopt(_want.file, int(_want.build), str(here.base), _want.sha256):
-		_abort("تعذر حفظ التحديث. تأكد من المساحة الفارغة")
+		_abort(tr("تعذر حفظ التحديث. تأكد من المساحة الفارغة"))
 		return
 	_finish(READY)
 
@@ -214,7 +214,7 @@ func needs_uninstall() -> bool:
 static func describe(info: Dictionary) -> String:
 	var text := "\u2066" + str(info.get("version", "?")) + "\u2069"     # keep 1.6 left to right
 	if int(info.get("build", 0)) > 0:
-		text += " (بناء %d)" % int(info.build)
+		text += TranslationServer.translate(" (بناء %d)") % int(info.build)
 	return text
 
 static func size_text(bytes: int) -> String:
@@ -227,30 +227,30 @@ static func megabytes(bytes: int) -> int:
 
 ## What the update screen says.
 func message(system: String) -> String:
-	var text := "نسختك: " + describe(here) + "\n"
+	var text := tr("نسختك: ") + describe(here) + "\n"
 	match status:
 		CHECKING:
-			return text + "جارٍ التحقق..."
+			return text + tr("جارٍ التحقق...")
 		CURRENT:
-			return text + "لديك أحدث نسخة"
+			return text + tr("لديك أحدث نسخة")
 		FAILED:
-			return text + "تعذر التحقق. تأكد من اتصال الإنترنت وحاول مجدداً"
+			return text + tr("تعذر التحقق. تأكد من اتصال الإنترنت وحاول مجدداً")
 		DOWNLOADING:
-			return text + "جارٍ تنزيل التحديث... \u2066%d%%\u2069\nلا تغلق اللعبة" % percent()
+			return text + tr("جارٍ تنزيل التحديث... \u2066%d%%\u2069\nلا تغلق اللعبة") % percent()
 		READY:
-			return text + "اكتمل التحديث. أغلق اللعبة وافتحها ليبدأ العمل"
+			return text + tr("اكتمل التحديث. أغلق اللعبة وافتحها ليبدأ العمل")
 		AVAILABLE:
-			text += "يتوفر تحديث: " + describe(latest) + "\n"
+			text += tr("يتوفر تحديث: ") + describe(latest) + "\n"
 			if problem != "":
 				return text + problem
 			if can_patch(system):
-				return text + "إضافات فقط (%s) تُحمَّل من داخل اللعبة دون إعادة تثبيت\nوتبقى إعداداتك" % size_text(latest.patches[system].size)
-			text += "هذا التحديث يحتاج تثبيتاً كاملاً لمرة واحدة\n"
+				return text + tr("إضافات فقط (%s) تُحمَّل من داخل اللعبة دون إعادة تثبيت\nوتبقى إعداداتك") % size_text(latest.patches[system].size)
+			text += tr("هذا التحديث يحتاج تثبيتاً كاملاً لمرة واحدة\n")
 			if system == "ios":
-				return text + "نزّل ملف الأيفون وثبّته بالأداة التي ثبّت بها اللعبة"
+				return text + tr("نزّل ملف الأيفون وثبّته بالأداة التي ثبّت بها اللعبة")
 			if system != "android":
-				return text + "نزّل الملف وفكّ ضغطه فوق النسخة القديمة"
+				return text + tr("نزّل الملف وفكّ ضغطه فوق النسخة القديمة")
 			if needs_uninstall():
-				return text + "توقيعه مختلف: احذف اللعبة أولاً ثم ثبّت الملف (تُمسح الإعدادات)"
-			return text + "بعد التنزيل افتح الملف واضغط «تحديث». تبقى إعداداتك"
-	return text + "اضغط «تحقق الآن»"
+				return text + tr("توقيعه مختلف: احذف اللعبة أولاً ثم ثبّت الملف (تُمسح الإعدادات)")
+			return text + tr("بعد التنزيل افتح الملف واضغط «تحديث». تبقى إعداداتك")
+	return text + tr("اضغط «تحقق الآن»")

@@ -65,7 +65,7 @@ func _start() -> void:
 	# the update cannot even load: remove it, and the next start is the installed game again
 	_clean("")
 	var l := Label.new()
-	l.text = "تعذر تشغيل التحديث فأُلغي.\nأغلق اللعبة وافتحها من جديد."
+	l.text = tr("تعذر تشغيل التحديث فأُلغي.\nأغلق اللعبة وافتحها من جديد.")
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", 28)

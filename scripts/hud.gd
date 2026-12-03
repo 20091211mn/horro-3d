@@ -56,7 +56,7 @@ func setup(game_ref: Node) -> void:
 	in_game.add_child(battery_box)
 	battery_box.position = Vector2(30, 28)
 	var bl := _label(battery_box, 15, INK, Control.PRESET_TOP_LEFT, Vector4(0, -4, 200, 20))
-	bl.text = "البطارية"
+	bl.text = tr("البطارية")
 	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	battery_bar = _bar(battery_box, Vector2(0, 24), GOLD)
 	stamina_bar = _bar(in_game, Vector2.ZERO, Color(0.8, 0.82, 0.82, 0.5))
@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 	var t := ""
 	if game.state == "play":
 		if p.hidden:
-			t = "[E] الخروج من الخزانة     [مسافة] حبس النفس  %d%%" % roundi(p.breath * 100.0)
+			t = tr("[E] الخروج من الخزانة     [مسافة] حبس النفس  %d%%") % roundi(p.breath * 100.0)
 		elif p.target:
 			t = "[E]  " + p.target.get_prompt()
 	prompt.text = "" if touch.visible else t      # on phones the hand says it
@@ -237,6 +237,41 @@ func close_screen() -> void:
 		screen.queue_free()
 		screen = null
 
+## Darkens the corners of a menu so the text sits in a pool of light.
+func _vignette() -> TextureRect:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0.85)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
+## A thin line that fades out at both ends, under a title.
+func _rule(color: Color) -> TextureRect:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray([Color(color, 0.0), Color(0.62, 0.08, 0.05, 0.95), Color(color, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.width = 320
+	tex.height = 2
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = Vector2(320, 3)
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
+
 ## Full screen menu. buttons: Array of [text, callable]
 func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, title_color := GOLD, extra: Control = null) -> void:
 	close_screen()
@@ -244,6 +279,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, dim)
 	_full(bg, screen)
+	_full(_vignette(), screen)
 	var center := CenterContainer.new()
 	_full(center, screen)
 	if extra:
@@ -258,11 +294,12 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", bold)
-	t.add_theme_font_size_override("font_size", 50)
+	t.add_theme_font_size_override("font_size", 56)
 	t.add_theme_color_override("font_color", title_color)
 	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	t.add_theme_constant_override("outline_size", 12)
 	v.add_child(t)
+	v.add_child(_rule(title_color))
 	var s := Label.new()
 	s.text = subtitle
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -278,7 +315,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		extra.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(extra)
 	for i in buttons.size():
-		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != "الإعدادات")
+		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != tr("الإعدادات"))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if crowded:
 			b.custom_minimum_size.y = 48 if packed else 52
@@ -334,12 +371,13 @@ func show_note(title: String, body: String) -> void:
 		l.text = pair[0]
 		l.custom_minimum_size.x = 600
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.text_direction = Control.TEXT_DIRECTION_RTL
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var arabic := TranslationServer.get_locale() == "ar"
+		l.text_direction = Control.TEXT_DIRECTION_RTL if arabic else Control.TEXT_DIRECTION_LTR
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if arabic else HORIZONTAL_ALIGNMENT_LEFT
 		l.add_theme_font_size_override("font_size", pair[1])
 		l.add_theme_color_override("font_color", Color(0.09, 0.06, 0.04))
 		v.add_child(l)
-	var b := _button(v, "إغلاق", close_note, true)
+	var b := _button(v, tr("إغلاق"), close_note, true)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	game.release_mouse()
 
