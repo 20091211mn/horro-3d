@@ -122,6 +122,7 @@ func give_torch() -> void:
 func toggle_torch() -> void:
 	if has_torch:
 		torch_enabled = not torch_enabled
+		viewmodel.click()
 		game.audio.play("click", -6.0)
 
 func face(point: Vector3) -> void:
@@ -161,6 +162,7 @@ func throw_bottle() -> void:
 	if not can_throw() or game.state != "play":
 		return
 	bottles -= 1
+	viewmodel.throw_motion()
 	_throw_wait = 0.8
 	var aim := -cam.global_transform.basis.z
 	var from := cam.global_position + cam.global_transform.basis * Vector3(-0.16, -0.06, 0.0)
@@ -202,6 +204,7 @@ func interact() -> void:
 	if hidden:
 		leave_locker()
 	elif target:
+		viewmodel.reach(str(target.get_meta("kind", "")) if target is Node else "")
 		target.use()
 
 func _physics_process(delta: float) -> void:

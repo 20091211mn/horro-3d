@@ -954,7 +954,7 @@ func take_pickup(id: int) -> void:
 		apply_pickup(id, 1, true)
 
 func apply_pickup(id: int, by: int, mine: bool) -> void:
-	var kind := level.remove_pickup(id)
+	var kind := level.remove_pickup(id, player.cam if mine else null)
 	if kind == "":
 		return
 	if mine or kind == "fuse":
@@ -967,6 +967,8 @@ func apply_pickup(id: int, by: int, mine: bool) -> void:
 				hud.say(tr("زجاجة فارغة. ") + (tr("المس صورتها لترميها بعيداً وتشتّت انتباهه.") if use_touch else tr("اضغط G لترميها وتشتّت انتباهه.")), 4.5)
 		"flashlight":
 			player.give_torch()
+			if mine:
+				player.viewmodel.hold_back(0.45)
 			hud.say(tr("المصباح اليدوي. ") + (tr("المس صورة المصباح لتشغيله وإطفائه.") if use_touch else tr("اضغط F لتشغيله وإطفائه.")), 5.0)
 		"battery":
 			if mine:

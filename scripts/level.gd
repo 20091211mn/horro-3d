@@ -756,14 +756,26 @@ func _halo(pos: Vector3, size: float, kind: String) -> MeshInstance3D:
 	return mi
 
 ## Removes a pickup and returns its kind ("" if someone already took it).
-func remove_pickup(id: int) -> String:
+## With "to" (the camera of whoever took it) the thing flies into their hand instead of vanishing.
+func remove_pickup(id: int, to: Node3D = null) -> String:
 	if not pickups.has(id):
 		return ""
 	var entry: Dictionary = pickups[id]
 	pickups.erase(id)
-	for node in entry.nodes:
-		node.queue_free()
+	for i in entry.nodes.size():
+		var node: Node = entry.nodes[i]
+		if i == 0 and to != null and node is Node3D:
+			_fly(node as Node3D, to)
+		else:
+			node.queue_free()
 	return entry.kind
+
+func _fly(node: Node3D, to: Node3D) -> void:
+	var end := to.global_position + to.global_transform.basis * ViewModel.GRAB_AT
+	var tw := node.create_tween().set_parallel(true)
+	tw.tween_property(node, "global_position", end, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(node, "scale", Vector3.ONE * 0.4, 0.3)
+	tw.chain().tween_callback(node.queue_free)
 
 func _note(pos: Vector3, title: String, body: String) -> void:
 	var paper := Mats.flat(Color(0.58, 0.53, 0.38), 0.95)
