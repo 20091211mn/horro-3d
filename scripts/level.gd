@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 func _label(text: String, pos: Vector3, yaw: float, px: float, color: Color, unshaded := false) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
-	l.font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	l.font = Face.bold()
 	l.font_size = 64
 	l.pixel_size = px
 	l.modulate = color

@@ -28,7 +28,7 @@ var _obj_text := ""
 
 func setup(game_ref: Node) -> void:
 	game = game_ref
-	bold = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	bold = Face.bold()
 	root = _full(Control.new(), self)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	in_game = _full(Control.new(), root)
@@ -41,7 +41,7 @@ func setup(game_ref: Node) -> void:
 	fps = _label(root, 17, Color(0.55, 0.95, 0.55), Control.PRESET_TOP_LEFT, Vector4(30, 78, 260, 104))
 	fps.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	fps.text_direction = Control.TEXT_DIRECTION_LTR
-	bold = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	bold = Face.bold()
 	prompt.add_theme_font_override("font", bold)
 	prompt.add_theme_constant_override("outline_size", 8)
 	dot = ColorRect.new()
@@ -163,7 +163,7 @@ func _band(color: Color) -> StyleBoxTexture:
 	box.set_content_margin_all(8)
 	return box
 
-func _button(parent: Node, text: String, cb: Callable, primary := false) -> Button:
+func _button(parent: Node, text: String, cb: Callable, primary := false, row := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(520, 60)
@@ -179,11 +179,57 @@ func _button(parent: Node, text: String, cb: Callable, primary := false) -> Butt
 	b.add_theme_stylebox_override("hover", _band(Color(0.34, 0.03, 0.02, 0.8)))
 	b.add_theme_stylebox_override("pressed", _band(Color(0.55, 0.05, 0.03, 0.92)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	if row and text.contains(":"):
+		_setting_row(b, text)
+		b.add_theme_stylebox_override("normal", _row_style(Color(0, 0, 0, 0.38)))
+		b.add_theme_stylebox_override("hover", _row_style(Color(0.3, 0.03, 0.02, 0.6)))
+		b.add_theme_stylebox_override("pressed", _row_style(Color(0.5, 0.05, 0.03, 0.8)))
 	b.pressed.connect(func() -> void:
 		game.audio.play("click", -8.0)
 		cb.call())
 	parent.add_child(b)
 	return b
+
+## "Name: value" becomes a row: the name on one side, the value in gold on the other.
+func _setting_row(b: Button, text: String) -> void:
+	var at := text.find(":")
+	var arabic := TranslationServer.get_locale() == "ar"
+	var name := Label.new()
+	name.text = text.substr(0, at).strip_edges()
+	var value := Label.new()
+	value.text = text.substr(at + 1).strip_edges()
+	for l in [name, value]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 25)
+	name.add_theme_color_override("font_color", Color(0.82, 0.81, 0.78))
+	value.add_theme_color_override("font_color", Color(0.93, 0.78, 0.5))
+	value.add_theme_font_override("font", Face.bold())
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if arabic else HORIZONTAL_ALIGNMENT_LEFT
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if arabic else HORIZONTAL_ALIGNMENT_RIGHT
+	var box := HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 24)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 22)
+	if arabic:
+		box.add_child(value)
+		box.add_child(name)
+	else:
+		box.add_child(name)
+		box.add_child(value)
+	b.text = ""
+	b.custom_minimum_size = Vector2(660, 62)
+	b.add_child(box)
+
+func _row_style(color: Color) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.border_width_bottom = 1
+	s.border_color = Color(1, 1, 1, 0.09)
+	s.content_margin_left = 22
+	s.content_margin_right = 22
+	return s
 
 ## Text box for typing a room address.
 func ip_field(start: String) -> LineEdit:
@@ -315,7 +361,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 		extra.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(extra)
 	for i in buttons.size():
-		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != tr("الإعدادات"))
+		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != tr("الإعدادات"), title == tr("الإعدادات"))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		if crowded:
 			b.custom_minimum_size.y = 48 if packed else 52

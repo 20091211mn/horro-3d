@@ -75,6 +75,7 @@ func _ready() -> void:
 	use_touch = wants_touch(DisplayServer.is_touchscreen_available(), OS.has_feature("mobile"), args)
 	quality = default_quality(RenderingServer.get_video_adapter_name(), OS.has_feature("mobile"))
 	_load_settings()
+	Face.install()
 	if not test_mode:
 		Lang.install()
 		language = language if language in Lang.ORDER else Lang.detect()
@@ -199,6 +200,8 @@ func _loading_screen() -> CanvasLayer:
 ## One line that tells which build and graphics chip are running (handy in bug reports).
 func device_line() -> String:
 	# not the project setting: that one stays at the installed version after an update
+	if not show_fps:                     # the technical line is for bug reports: switch the frame counter on to see it
+		return "v%s" % Updater.local_info().version
 	return "v%s  ·  %s  ·  %s" % [Updater.local_info().version,
 		RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()]
 

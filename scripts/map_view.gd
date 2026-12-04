@@ -24,7 +24,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	_font = Face.bold()
 
 func _process(delta: float) -> void:
 	_t += delta

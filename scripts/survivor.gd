@@ -45,7 +45,7 @@ func setup(game_ref: Node, peer_id: int, num: int) -> void:
 	_torch.visible = false
 	add_child(_torch)
 	_tag = Label3D.new()
-	_tag.font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	_tag.font = Face.bold()
 	_tag.font_size = 48
 	_tag.pixel_size = 0.0021
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED

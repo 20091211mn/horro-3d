@@ -187,7 +187,7 @@ func _build() -> void:
 	_breath_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_breath_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_breath_text.size = Vector2(150, 24)
-	_breath_text.add_theme_font_override("font", load("res://assets/fonts/DejaVuSans-Bold.ttf"))
+	_breath_text.add_theme_font_override("font", Face.bold())
 	_breath_text.add_theme_font_size_override("font_size", 16)
 	_layer.add_child(_breath_text)
 	_picture("hand_disc", ART + "disc_hand.png")
