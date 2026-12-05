@@ -274,4 +274,9 @@ Every screen has shown snow since the blackout, except one. On that screen someb
 	["أوافق وأشاهد الإعلان", "I agree, show the ad", "", "", "", "", "", ""],
 	["لا أريد إعلانات", "No ads, thanks", "", "", "", "", "", ""],
 	["اضغط رجوع مرة أخرى للخروج", "Press Back again to leave", "", "", "", "", "", ""],
+	["أعد المحاولة", "Try again", "", "", "", "", "", ""],
+	["إعلان تجريبي: مفعّل", "Test ad: on", "", "", "", "", "", ""],
+	["إعلان تجريبي (للمطوّر)", "Test ad (developer)", "", "", "", "", "", ""],
+	["لا يتوفر إعلان الآن", "No ad available right now", "", "", "", "", "", ""],
+	["جرّب بعد قليل", "Try again shortly", "", "", "", "", "", ""],
 ]

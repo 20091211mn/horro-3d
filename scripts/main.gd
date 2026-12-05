@@ -1175,9 +1175,14 @@ func ask_hint() -> void:
 		if state != "pause":
 			return
 		if not ok:
-			hud.close_screen()
-			_pause_screen()
-			hud.say(tr("لا يوجد إعلان الآن، جرّب بعد قليل"), 3.0)
+			var buttons: Array = [[tr("رجوع"), _pause_screen]]
+			if Ads.available():
+				var testing := Ads.test_mode()
+				buttons.push_front([tr("إعلان تجريبي: مفعّل") if testing else tr("إعلان تجريبي (للمطوّر)"), func() -> void:
+					Ads.set_test_mode(not testing)
+					ask_hint()])
+				buttons.push_front([tr("أعد المحاولة"), ask_hint])
+			hud.show_screen(tr("لا يتوفر إعلان الآن"), Ads.full_log() if Ads.available() else tr("جرّب بعد قليل"), buttons, 0.6)
 			return
 		resume()
 		hud.say(hint_line(), 7.0))

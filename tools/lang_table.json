@@ -1426,5 +1426,25 @@
 {
 "ar": "اضغط رجوع مرة أخرى للخروج",
 "en": "Press Back again to leave"
+},
+{
+"ar": "أعد المحاولة",
+"en": "Try again"
+},
+{
+"ar": "إعلان تجريبي: مفعّل",
+"en": "Test ad: on"
+},
+{
+"ar": "إعلان تجريبي (للمطوّر)",
+"en": "Test ad (developer)"
+},
+{
+"ar": "لا يتوفر إعلان الآن",
+"en": "No ad available right now"
+},
+{
+"ar": "جرّب بعد قليل",
+"en": "Try again shortly"
 }
 ]

@@ -34,6 +34,7 @@ public class StartioRewarded extends GodotPlugin {
     private boolean consent = false;
     private boolean rewarded = false;
     private boolean answered = false;
+    private boolean testAds = false;
 
     public StartioRewarded(Godot godot) {
         super(godot);
@@ -57,7 +58,7 @@ public class StartioRewarded extends GodotPlugin {
             File f = traceFile();
             if (f != null) {
                 FileWriter w = new FileWriter(f, true);
-                w.write(line + "\n");
+                w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(new java.util.Date()) + " [java] " + line + "\n");
                 w.close();
             }
         } catch (Throwable ignored) {
@@ -79,7 +80,7 @@ public class StartioRewarded extends GodotPlugin {
             }
             r.close();
             StringBuilder out = new StringBuilder();
-            for (int i = Math.max(0, lines.size() - 6); i < lines.size(); i++) {
+            for (int i = Math.max(0, lines.size() - 14); i < lines.size(); i++) {
                 out.append(lines.get(i)).append('\n');
             }
             return out.toString();
@@ -114,6 +115,13 @@ public class StartioRewarded extends GodotPlugin {
         emitSignal("finished", ok);
     }
 
+    /** Test ads show that the integration works; they earn nothing. */
+    @UsedByGodot
+    public void set_test(boolean on) {
+        testAds = on;
+        trace("test ads " + on);
+    }
+
     @UsedByGodot
     public void set_consent(boolean agreed) {
         consent = agreed;
@@ -128,7 +136,7 @@ public class StartioRewarded extends GodotPlugin {
         final Activity activity = getActivity();
         answered = false;
         rewarded = false;
-        trace("start consent=" + consent);
+        trace("request: consent=" + consent + " test=" + testAds + " android=" + android.os.Build.VERSION.SDK_INT + " device=" + android.os.Build.MODEL);
         if (activity == null || !consent) {
             answer(false);
             return;
@@ -143,6 +151,7 @@ public class StartioRewarded extends GodotPlugin {
                     initialised = true;
                     trace("init done");
                 }
+                StartAppSDK.setTestAdsEnabled(testAds);
                 final StartAppAd ad = new StartAppAd(activity);
                 ad.setVideoListener(new VideoListener() {
                     @Override
@@ -153,7 +162,7 @@ public class StartioRewarded extends GodotPlugin {
                 ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
                     @Override
                     public void onReceiveAd(Ad received) {
-                        trace("received");
+                        trace("ad received, showing it");
                         ad.showAd(new AdDisplayListener() {
                             @Override public void adHidden(Ad a) { trace("hidden rewarded=" + rewarded); answer(rewarded); }
                             @Override public void adDisplayed(Ad a) { trace("displayed"); }
@@ -164,7 +173,7 @@ public class StartioRewarded extends GodotPlugin {
 
                     @Override
                     public void onFailedToReceiveAd(Ad failed) {
-                        trace("failed: " + (failed == null ? "?" : failed.getErrorMessage()));
+                        trace("NO AD: " + (failed == null ? "no details" : failed.getErrorMessage()));
                         answer(false);
                     }
                 });
