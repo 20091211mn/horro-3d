@@ -211,7 +211,11 @@ func _setting_row(b: Button, text: String) -> void:
 	var box := HBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 24)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 22)
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 22          # sideways margin only: a top margin pushed the text below its own button
+	box.offset_right = -22
+	box.offset_top = 0
+	box.offset_bottom = 0
 	if arabic:
 		box.add_child(value)
 		box.add_child(name)

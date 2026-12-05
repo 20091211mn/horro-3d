@@ -25,6 +25,9 @@ func _run() -> void:
 		check(vp.encloses(r), "row %d inside the screen %s (viewport %s)" % [i, r, vp])
 		if i >= last - 2:
 			continue       # updates and back change the screen
+		for l in b.find_children("*", "Label", true, false):
+			var lr: Rect2 = (l as Label).get_global_rect()
+			check(lr.get_center().y >= r.position.y and lr.get_center().y <= r.end.y, "row %d text sits inside its own button (text %s, button %s)" % [i, lr, r])
 		var before := screen_dump()
 		await tap(b)
 		await tick(4)
