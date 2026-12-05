@@ -1147,6 +1147,13 @@ func _hint(delta: float) -> void:
 
 ## Pause-menu hint. With an ad network present the player first watches one short ad of their own choice.
 func ask_hint() -> void:
+	if Ads.available() and not Ads.has_consent():
+		hud.show_screen(tr("إعلان قصير مقابل التلميح"), tr("التلميح يظهر بعد مشاهدة إعلان قصير تختاره بنفسك.\nشبكة الإعلانات (Start.io) قد تستخدم بيانات جهازك لعرض الإعلان.\nيمكنك الرفض ومتابعة اللعب بدون أي إعلان."),
+			[[tr("أوافق وأشاهد الإعلان"), func() -> void:
+				Ads.set_consent(true)
+				ask_hint()],
+			[tr("لا أريد إعلانات"), _pause_screen]], 0.6)
+		return
 	hud.show_screen(tr("تلميح"), tr("جارٍ تجهيز الإعلان...") if Ads.available() else tr("جارٍ البحث عن أثر..."), [], 0.4)
 	Ads.show_rewarded(self, func(ok: bool) -> void:
 		if state != "pause":

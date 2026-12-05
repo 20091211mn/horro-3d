@@ -1406,5 +1406,21 @@
 {
 "ar": "باب الخروج",
 "en": "The exit door"
+},
+{
+"ar": "إعلان قصير مقابل التلميح",
+"en": "A short ad for the hint"
+},
+{
+"ar": "التلميح يظهر بعد مشاهدة إعلان قصير تختاره بنفسك.\\nشبكة الإعلانات (Start.io) قد تستخدم بيانات جهازك لعرض الإعلان.\\nيمكنك الرفض ومتابعة اللعب بدون أي إعلان.",
+"en": "The hint appears after a short ad that you choose to watch.\\nThe ad network (Start.io) may use your device data to show it.\\nYou can decline and keep playing without any ads."
+},
+{
+"ar": "أوافق وأشاهد الإعلان",
+"en": "I agree, show the ad"
+},
+{
+"ar": "لا أريد إعلانات",
+"en": "No ads, thanks"
 }
 ]

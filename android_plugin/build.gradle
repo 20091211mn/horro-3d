@@ -1,0 +1,18 @@
+plugins {
+    id 'com.android.library' version '8.5.2'
+}
+
+android {
+    namespace 'com.lastshift.ads'
+    compileSdk 34
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly "org.godotengine:godot:${godotVersion}"
+    api 'com.startapp:inapp-sdk:5.5.2'
+}

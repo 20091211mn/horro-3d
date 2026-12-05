@@ -5,13 +5,28 @@ extends RefCounted
 ## (PC, iPhone, builds made without the Start.io SDK) there is no ad and the reward is free.
 ##
 ## Plugin contract (Android, singleton "StartioRewarded", see docs/ads.md):
-##   load_and_show()            -> starts one rewarded video
+##   set_consent(agreed: bool)  -> the player's answer to the in-game prompt
+##   load_and_show()            -> starts one rewarded video (answers false at once without consent)
 ##   signal finished(rewarded)  -> true when the player watched it to the end, false otherwise
 
 const SINGLETON := "StartioRewarded"
 
+const CONSENT_FILE := "user://ads.cfg"
+
 static func available() -> bool:
 	return Engine.has_singleton(SINGLETON)
+
+## The player agreed (in the game's own prompt) to let the ad network use their device data for ads.
+static func has_consent() -> bool:
+	var c := ConfigFile.new()
+	return c.load(CONSENT_FILE) == OK and bool(c.get_value("ads", "consent", false))
+
+static func set_consent(agreed: bool) -> void:
+	var c := ConfigFile.new()
+	c.set_value("ads", "consent", agreed)
+	c.save(CONSENT_FILE)
+	if available():
+		Engine.get_singleton(SINGLETON).call("set_consent", agreed)
 
 ## Calls on_done(true) when the reward is granted, on_done(false) when no ad could be shown.
 static func show_rewarded(owner: Node, on_done: Callable) -> void:
@@ -19,6 +34,7 @@ static func show_rewarded(owner: Node, on_done: Callable) -> void:
 		on_done.call(true)
 		return
 	var plugin := Engine.get_singleton(SINGLETON)
+	plugin.call("set_consent", has_consent())
 	var timeout := owner.get_tree().create_timer(30.0, true)       # runs while the game is paused
 	var state := {"done": false}
 	var finish := func(ok: bool) -> void:

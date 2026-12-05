@@ -269,4 +269,8 @@ Every screen has shown snow since the blackout, except one. On that screen someb
 	["تلميح: %s %s%s على بعد نحو %d متراً", "Hint: %s %s%s, about %d meters away", "", "", "", "", "", ""],
 	["أقرب فيوز", "The nearest fuse", "", "", "", "", "", ""],
 	["باب الخروج", "The exit door", "", "", "", "", "", ""],
+	["إعلان قصير مقابل التلميح", "A short ad for the hint", "", "", "", "", "", ""],
+	["التلميح يظهر بعد مشاهدة إعلان قصير تختاره بنفسك.\nشبكة الإعلانات (Start.io) قد تستخدم بيانات جهازك لعرض الإعلان.\nيمكنك الرفض ومتابعة اللعب بدون أي إعلان.", "The hint appears after a short ad that you choose to watch.\nThe ad network (Start.io) may use your device data to show it.\nYou can decline and keep playing without any ads.", "", "", "", "", "", ""],
+	["أوافق وأشاهد الإعلان", "I agree, show the ad", "", "", "", "", "", ""],
+	["لا أريد إعلانات", "No ads, thanks", "", "", "", "", "", ""],
 ]
