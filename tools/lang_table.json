@@ -1370,5 +1370,41 @@
 {
 "ar": "كاميرا ٣: الممر الأيمن.\nكاميرا ٤: الدرج.\n\nكل الشاشات تُظهر الثلج منذ الانقطاع، إلا واحدة. في تلك الشاشة يقف أحدهم عند أسفل الدرج ويحدّق إلى الكاميرا.",
 "en": "Camera 3: the right corridor.\nCamera 4: the stairs.\n\nEvery screen has shown snow since the blackout, except one. On that screen somebody stands at the foot of the stairs, staring into the camera."
+},
+{
+"ar": "تلميح",
+"en": "Hint"
+},
+{
+"ar": "تلميح (إعلان قصير)",
+"en": "Hint (short ad)"
+},
+{
+"ar": "جارٍ تجهيز الإعلان...",
+"en": "Getting the ad ready..."
+},
+{
+"ar": "جارٍ البحث عن أثر...",
+"en": "Looking for a clue..."
+},
+{
+"ar": "لا يوجد إعلان الآن، جرّب بعد قليل",
+"en": "No ad available right now, try again shortly"
+},
+{
+"ar": " في الطابق الآخر",
+"en": " on the other floor"
+},
+{
+"ar": "تلميح: %s %s%s على بعد نحو %d متراً",
+"en": "Hint: %s %s%s, about %d meters away"
+},
+{
+"ar": "أقرب فيوز",
+"en": "The nearest fuse"
+},
+{
+"ar": "باب الخروج",
+"en": "The exit door"
 }
 ]

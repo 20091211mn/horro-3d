@@ -896,6 +896,7 @@ func pause() -> void:
 func _pause_screen() -> void:
 	var buttons: Array = [[tr("متابعة"), resume], [tr("خريطة المستشفى"), show_map], [tr("الإعدادات"), func() -> void: show_settings(_pause_screen)]]
 	if coop == null:
+		buttons.insert(1, [tr("تلميح (إعلان قصير)") if Ads.available() else tr("تلميح"), ask_hint])
 		buttons.append([tr("إعادة من البداية"), restart])
 		buttons.append([tr("القائمة الرئيسية"), to_menu])
 	else:
@@ -1144,7 +1145,33 @@ func _hint(delta: float) -> void:
 	if line != "":
 		hud.say(line, 7.0)
 
+## Pause-menu hint. With an ad network present the player first watches one short ad of their own choice.
+func ask_hint() -> void:
+	hud.show_screen(tr("تلميح"), tr("جارٍ تجهيز الإعلان...") if Ads.available() else tr("جارٍ البحث عن أثر..."), [], 0.4)
+	Ads.show_rewarded(self, func(ok: bool) -> void:
+		if state != "pause":
+			return
+		if not ok:
+			hud.close_screen()
+			_pause_screen()
+			hud.say(tr("لا يوجد إعلان الآن، جرّب بعد قليل"), 3.0)
+			return
+		resume()
+		hud.say(hint_line(), 7.0))
+
+func _hint_toward(at: Vector3, what: String) -> String:
+	var local := player.global_transform.affine_inverse() * at
+	var way := tr("أمامك") if -local.z > absf(local.x) else (tr("خلفك") if local.z > absf(local.x) else (tr("على يمينك") if local.x > 0.0 else tr("على يسارك")))
+	var floor_note := ""
+	if absf(at.y - player.global_position.y) > 2.0:
+		floor_note = tr(" في الطابق الآخر")
+	return tr("تلميح: %s %s%s على بعد نحو %d متراً") % [what, way, floor_note, int(round(at.distance_to(player.global_position) / 2.0)) * 2]
+
 func hint_line() -> String:
+	if level.powered:
+		return _hint_toward(level.exit_door.global_position, tr("باب الخروج"))
+	if found >= 3:
+		return _hint_toward(level.panel_fuses[0].global_position, tr("لوحة الكهرباء"))
 	var best := Vector3.ZERO
 	var d_best := INF
 	for id in level.pickups:
@@ -1158,9 +1185,7 @@ func hint_line() -> String:
 			best = at
 	if d_best == INF:
 		return ""
-	var local := player.global_transform.affine_inverse() * best
-	var way := tr("أمامك") if -local.z > absf(local.x) else (tr("خلفك") if local.z > absf(local.x) else (tr("على يمينك") if local.x > 0.0 else tr("على يسارك")))
-	return tr("تلميح: أقرب فيوز %s على بعد نحو %d متراً") % [way, int(round(d_best / 2.0)) * 2]
+	return _hint_toward(best, tr("أقرب فيوز"))
 
 # ------------------------------------------------------------------ tension, death, escape
 

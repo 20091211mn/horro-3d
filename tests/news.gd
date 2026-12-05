@@ -40,6 +40,13 @@ func _run() -> void:
 	# hint
 	var line: String = game.hint_line()
 	check(line.begins_with("تلميح"), "a hint names the nearest fuse (%s)" % line)
+	check(not Ads.available(), "no ad plugin on this machine, so the hint is free")
+	var got := [false]
+	Ads.show_rewarded(game, func(ok: bool) -> void: got[0] = ok)
+	check(got[0], "without a plugin the reward is granted at once")
+	game.found = 3
+	check(game.hint_line().contains("لوحة"), "after three fuses the hint points at the panel (%s)" % game.hint_line())
+	game.found = 0
 	# the update bar
 	game.updater.status = Updater.DOWNLOADING
 	game.show_updates(game.show_menu)

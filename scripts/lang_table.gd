@@ -260,4 +260,13 @@ The three fuses are still downstairs.", "", "", "", "", "", ""],
 Camera 4: the stairs.
 
 Every screen has shown snow since the blackout, except one. On that screen somebody stands at the foot of the stairs, staring into the camera.", "", "", "", "", "", ""],
+	["تلميح", "Hint", "", "", "", "", "", ""],
+	["تلميح (إعلان قصير)", "Hint (short ad)", "", "", "", "", "", ""],
+	["جارٍ تجهيز الإعلان...", "Getting the ad ready...", "", "", "", "", "", ""],
+	["جارٍ البحث عن أثر...", "Looking for a clue...", "", "", "", "", "", ""],
+	["لا يوجد إعلان الآن، جرّب بعد قليل", "No ad available right now, try again shortly", "", "", "", "", "", ""],
+	[" في الطابق الآخر", " on the other floor", "", "", "", "", "", ""],
+	["تلميح: %s %s%s على بعد نحو %d متراً", "Hint: %s %s%s, about %d meters away", "", "", "", "", "", ""],
+	["أقرب فيوز", "The nearest fuse", "", "", "", "", "", ""],
+	["باب الخروج", "The exit door", "", "", "", "", "", ""],
 ]
