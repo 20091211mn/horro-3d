@@ -45,3 +45,16 @@ static func show_rewarded(owner: Node, on_done: Callable) -> void:
 	plugin.connect("finished", func(rewarded: bool) -> void: finish.call(rewarded), CONNECT_ONE_SHOT)
 	timeout.timeout.connect(func() -> void: finish.call(false))
 	plugin.call("load_and_show")
+
+## What the ad code last did (empty when all is well); shown on the menu after a crash.
+static func report() -> String:
+	if not available():
+		return ""
+	var text := String(Engine.get_singleton(SINGLETON).call("last_trace")).strip_edges()
+	if text == "" or text.ends_with("hidden rewarded=true") or text.ends_with("hidden rewarded=false") or text.ends_with("failed: ?"):
+		return ""
+	return text
+
+static func clear_report() -> void:
+	if available():
+		Engine.get_singleton(SINGLETON).call("clear_trace")

@@ -536,7 +536,12 @@ func show_menu() -> void:
 		subtitle = notice
 		notice = ""
 	hud.show_screen(tr("المناوبة الأخيرة"), subtitle, buttons, 0.34)
-	hud.footer(device_line())
+	var ads_note := Ads.report()
+	if ads_note != "":
+		Ads.clear_report()      # shown once: it explains what the ad code did before the last crash
+		hud.footer("Ads: " + ads_note.replace("\n", " | "))
+	else:
+		hud.footer(device_line())
 	_menu_view = hud.screen
 
 func show_settings(back: Callable) -> void:
