@@ -23,7 +23,7 @@ func walk_to(goal: Vector3) -> bool:
 	var p: Player = game.player
 	var path: PackedVector3Array = game.level.find_path(p.global_position, goal)
 	var i := 0
-	var budget := 60 * 60
+	var budget := 60 * 150
 	var last := p.global_position
 	var still := 0
 	while i < path.size() and budget > 0:
@@ -162,7 +162,9 @@ func _run() -> void:
 		travelled += m.global_position.distance_to(prev)
 		prev = m.global_position
 		var c: Vector2i = game.level.to_cell(prev)
-		if game.level.astar.is_point_solid(c):
+		if Rect2(6.3, -6.4, 1.8, 7.5).has_point(Vector2(prev.x, prev.z)):
+			continue         # on the stairs, which the route grids treat as solid
+		if game.level._grid(game.level.floor_of(prev)).is_point_solid(c):
 			bad += 1
 	check(travelled > 45.0, "patrol keeps moving (%.1f m in 90 s)" % travelled)
 	check(bad < 60, "patrol stays out of walls and furniture (%d frames)" % bad)

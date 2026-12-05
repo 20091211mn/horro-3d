@@ -1230,14 +1230,14 @@
 "en": "Tap \"Check now\""
 },
 {
-"ar": "أداء (سناب 680)",
-"en": "Performance (Snapdragon 680)",
-"tr": "Performans (Snapdragon 680)",
-"es": "Rendimiento (Snapdragon 680)",
-"pt": "Desempenho (Snapdragon 680)",
-"ru": "Производительность (Snapdragon 680)",
-"fr": "Performance (Snapdragon 680)",
-"id": "Performa (Snapdragon 680)"
+"ar": "ممتازة",
+"en": "Ultra",
+"tr": "Ultra",
+"es": "Ultra",
+"pt": "Ultra",
+"ru": "Ультра",
+"fr": "Ultra",
+"id": "Ultra"
 },
 {
 "ar": "متوسطة",
@@ -1298,5 +1298,77 @@
 "ru": "Язык: ",
 "fr": "Langue : ",
 "id": "Bahasa: "
+},
+{
+"ar": "مخطط الإخلاء — الطابق الأول",
+"en": "Evacuation plan — first floor",
+"tr": "Tahliye planı — birinci kat",
+"es": "Plano de evacuación — primera planta",
+"pt": "Planta de evacuação — primeiro andar",
+"ru": "План эвакуации — второй этаж",
+"fr": "Plan d'évacuation — premier étage",
+"id": "Denah evakuasi — lantai satu"
+},
+{
+"ar": "الدرج",
+"en": "Stairs",
+"tr": "Merdiven",
+"es": "Escalera",
+"pt": "Escada",
+"ru": "Лестница",
+"fr": "Escalier",
+"id": "Tangga"
+},
+{
+"ar": "الدرج ↓",
+"en": "Stairs ↓",
+"tr": "Merdiven ↓",
+"es": "Escalera ↓",
+"pt": "Escada ↓",
+"ru": "Лестница ↓",
+"fr": "Escalier ↓",
+"id": "Tangga ↓"
+},
+{
+"ar": "الطابق الأول ↑",
+"en": "First floor ↑",
+"tr": "Birinci kat ↑",
+"es": "Primera planta ↑",
+"pt": "Primeiro andar ↑",
+"ru": "Второй этаж ↑",
+"fr": "Premier étage ↑",
+"id": "Lantai satu ↑"
+},
+{
+"ar": "مفكرة الممرضة",
+"en": "The nurse's notebook"
+},
+{
+"ar": "اليوم الثالث دون كهرباء.\n\nسمعته يمشي تحت الأرضية الليلة الماضية. لا يمشي على الأرض مثلنا... يصعد الدرج في الظلام ويقف أمام الأبواب.\n\nأغلقت بابي. لا فائدة.",
+"en": "Third day without power.\n\nI heard it walking under the floor last night. It doesn't just walk like us... it climbs the stairs in the dark and stands in front of the doors.\n\nI locked my door. It's no use."
+},
+{
+"ar": "سجل غرفة التمريض",
+"en": "Nurses' station log"
+},
+{
+"ar": "المريض ١٣ لا ينام.\n\nمن الغرفة ٢٠٦ نسمع الكتابة على الجدران كل ليلة. أمرونا ألا نفتحها.\n\nإذا ركضت يسمعك حتى وأنت في الطابق الآخر. تحرّك ببطء ولا تضيء مصباحك أمام الدرج.",
+"en": "Patient 13 doesn't sleep.\n\nFrom room 206 we hear scratching on the walls every night. They told us never to open it.\n\nIf you run, it hears you even from the other floor. Move slowly, and don't shine your torch down the stairs."
+},
+{
+"ar": "ملف الأرشيف",
+"en": "Archive file"
+},
+{
+"ar": "المريض ١٣: ظهر عليه التغيّر بعد أسبوع من العزل.\n\nيطيل الوقوف عند الدرج ويستمع. إذا رمى أحدكم زجاجة في الطابق العلوي فسيصعد إليها.\n\nالفيوزات الثلاثة ما زالت في الأسفل.",
+"en": "Patient 13: the change began a week after isolation.\n\nHe stands at the stairs for a long time, listening. If one of you throws a bottle on the upper floor, he will climb up to it.\n\nThe three fuses are still downstairs."
+},
+{
+"ar": "شاشات المراقبة",
+"en": "Monitoring screens"
+},
+{
+"ar": "كاميرا ٣: الممر الأيمن.\nكاميرا ٤: الدرج.\n\nكل الشاشات تُظهر الثلج منذ الانقطاع، إلا واحدة. في تلك الشاشة يقف أحدهم عند أسفل الدرج ويحدّق إلى الكاميرا.",
+"en": "Camera 3: the right corridor.\nCamera 4: the stairs.\n\nEvery screen has shown snow since the blackout, except one. On that screen somebody stands at the foot of the stairs, staring into the camera."
 }
 ]

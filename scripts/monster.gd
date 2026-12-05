@@ -407,6 +407,7 @@ func _follow(delta: float, speed: float) -> bool:
 				door.set_open(true, state == State.CHASE)
 				game.tell_others("door", [game.level.doors.find(door), true, state == State.CHASE])
 	global_position += dir * minf(speed * delta, to.length())
+	global_position.y = move_toward(global_position.y, goal.y, speed * delta * 1.4)      # up and down the stairs
 	rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), minf(delta * 7.0, 1.0))
 	return false
 

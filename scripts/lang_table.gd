@@ -211,11 +211,53 @@ Disarankan memakai headphone"],
 	["توقيعه مختلف: احذف اللعبة أولاً ثم ثبّت الملف (تُمسح الإعدادات)", "Its signature is different: delete the game first, then install the file (settings are erased)", "", "", "", "", "", ""],
 	["بعد التنزيل افتح الملف واضغط «تحديث». تبقى إعداداتك", "After the download, open the file and tap \"Update\". Your settings stay", "", "", "", "", "", ""],
 	["اضغط «تحقق الآن»", "Tap \"Check now\"", "", "", "", "", "", ""],
-	["أداء (سناب 680)", "Performance (Snapdragon 680)", "Performans (Snapdragon 680)", "Rendimiento (Snapdragon 680)", "Desempenho (Snapdragon 680)", "Производительность (Snapdragon 680)", "Performance (Snapdragon 680)", "Performa (Snapdragon 680)"],
+	["ممتازة", "Ultra", "Ultra", "Ultra", "Ultra", "Ультра", "Ultra", "Ultra"],
 	["متوسطة", "Medium", "Orta", "Media", "Média", "Средняя", "Moyenne", "Sedang"],
 	["خافتة", "Dim", "Soluk", "Tenue", "Suave", "Тусклые", "Discrets", "Redup"],
 	["واضحة", "Clear", "Belirgin", "Nítidos", "Nítidos", "Чёткие", "Nets", "Jelas"],
 	["سهل", "Easy", "Kolay", "Fácil", "Fácil", "Легко", "Facile", "Mudah"],
 	["كابوس", "Nightmare", "Kâbus", "Pesadilla", "Pesadelo", "Кошмар", "Cauchemar", "Mimpi buruk"],
 	["اللغة: ", "Language: ", "Dil: ", "Idioma: ", "Idioma: ", "Язык: ", "Langue : ", "Bahasa: "],
+	["مخطط الإخلاء — الطابق الأول", "Evacuation plan — first floor", "Tahliye planı — birinci kat", "Plano de evacuación — primera planta", "Planta de evacuação — primeiro andar", "План эвакуации — второй этаж", "Plan d'évacuation — premier étage", "Denah evakuasi — lantai satu"],
+	["الدرج", "Stairs", "Merdiven", "Escalera", "Escada", "Лестница", "Escalier", "Tangga"],
+	["الدرج ↓", "Stairs ↓", "Merdiven ↓", "Escalera ↓", "Escada ↓", "Лестница ↓", "Escalier ↓", "Tangga ↓"],
+	["الطابق الأول ↑", "First floor ↑", "Birinci kat ↑", "Primera planta ↑", "Primeiro andar ↑", "Второй этаж ↑", "Premier étage ↑", "Lantai satu ↑"],
+	["مفكرة الممرضة", "The nurse's notebook", "", "", "", "", "", ""],
+	["اليوم الثالث دون كهرباء.
+
+سمعته يمشي تحت الأرضية الليلة الماضية. لا يمشي على الأرض مثلنا... يصعد الدرج في الظلام ويقف أمام الأبواب.
+
+أغلقت بابي. لا فائدة.", "Third day without power.
+
+I heard it walking under the floor last night. It doesn't just walk like us... it climbs the stairs in the dark and stands in front of the doors.
+
+I locked my door. It's no use.", "", "", "", "", "", ""],
+	["سجل غرفة التمريض", "Nurses' station log", "", "", "", "", "", ""],
+	["المريض ١٣ لا ينام.
+
+من الغرفة ٢٠٦ نسمع الكتابة على الجدران كل ليلة. أمرونا ألا نفتحها.
+
+إذا ركضت يسمعك حتى وأنت في الطابق الآخر. تحرّك ببطء ولا تضيء مصباحك أمام الدرج.", "Patient 13 doesn't sleep.
+
+From room 206 we hear scratching on the walls every night. They told us never to open it.
+
+If you run, it hears you even from the other floor. Move slowly, and don't shine your torch down the stairs.", "", "", "", "", "", ""],
+	["ملف الأرشيف", "Archive file", "", "", "", "", "", ""],
+	["المريض ١٣: ظهر عليه التغيّر بعد أسبوع من العزل.
+
+يطيل الوقوف عند الدرج ويستمع. إذا رمى أحدكم زجاجة في الطابق العلوي فسيصعد إليها.
+
+الفيوزات الثلاثة ما زالت في الأسفل.", "Patient 13: the change began a week after isolation.
+
+He stands at the stairs for a long time, listening. If one of you throws a bottle on the upper floor, he will climb up to it.
+
+The three fuses are still downstairs.", "", "", "", "", "", ""],
+	["شاشات المراقبة", "Monitoring screens", "", "", "", "", "", ""],
+	["كاميرا ٣: الممر الأيمن.
+كاميرا ٤: الدرج.
+
+كل الشاشات تُظهر الثلج منذ الانقطاع، إلا واحدة. في تلك الشاشة يقف أحدهم عند أسفل الدرج ويحدّق إلى الكاميرا.", "Camera 3: the right corridor.
+Camera 4: the stairs.
+
+Every screen has shown snow since the blackout, except one. On that screen somebody stands at the foot of the stairs, staring into the camera.", "", "", "", "", "", ""],
 ]

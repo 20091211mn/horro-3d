@@ -2,9 +2,9 @@ extends Node
 ## Game flow: menu, objectives, win / lose, graphics settings.
 
 const SETTINGS := "user://settings.cfg"
-## 0 is tuned for Snapdragon 680 class phones (Adreno 610).
+## 0 is the lightest preset, meant for weak phones (it is picked for Adreno 610 and below).
 enum { PERF, LOW, MEDIUM, HIGH }
-const QUALITY_NAMES := ["أداء (سناب 680)", "منخفضة", "متوسطة", "عالية"]
+const QUALITY_NAMES := ["منخفضة", "متوسطة", "عالية", "ممتازة"]
 
 var state := "menu"          # menu, play, pause, note, caught, over, won
 var level: Level
@@ -19,6 +19,12 @@ var installed := 0
 var found := 0
 var quality := HIGH
 var show_fps := false
+var _base_scale := 1.0
+var _scale_now := 1.0
+var _frame_acc := 0.0
+var _frame_n := 0
+var _calm := 0.0
+var _dust: CPUParticles3D
 var fps_cap := 0                     # 0 = chosen by the game, otherwise the most frames a second
 const FPS_CAPS := [0, 30, 45, 60, 90, 120]
 var _post_full: Shader
@@ -266,6 +272,12 @@ func apply_quality() -> void:
 	var vp := get_viewport()
 	vp.msaa_3d = Viewport.MSAA_2X if quality >= HIGH else Viewport.MSAA_DISABLED
 	vp.scaling_3d_scale = [0.6, 0.75 if mobile else 0.67, 0.85 if mobile else 1.0, 1.0][quality]
+	_base_scale = vp.scaling_3d_scale          # the sharpest picture the preset allows; it only drops when the phone struggles
+	_scale_now = _base_scale
+	_frame_acc = 0.0
+	_frame_n = 0
+	_calm = 0.0
+	_apply_dust()
 	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD,
 		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][quality])
 	vp.positional_shadow_atlas_size = [1024, 2048, 2048, 4096][quality]
@@ -287,6 +299,68 @@ func apply_quality() -> void:
 		if mobile and light.distance_fade_enabled:
 			light.distance_fade_begin = 13.0
 			light.distance_fade_shadow = 8.0
+
+## Dust floating in the air. It only shows where light falls on it, so the torch beam and the lamps
+## come alive. Heavier presets get more of it.
+func _apply_dust() -> void:
+	var amount: int = [0, 18, 36, 64][quality]
+	if _dust == null and amount > 0 and player and player.cam:
+		_dust = CPUParticles3D.new()
+		_dust.local_coords = false
+		_dust.lifetime = 9.0
+		_dust.preprocess = 9.0
+		_dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		_dust.emission_box_extents = Vector3(3.2, 1.5, 3.2)
+		_dust.position = Vector3(0, -0.2, -1.5)
+		_dust.direction = Vector3.UP
+		_dust.spread = 180.0
+		_dust.initial_velocity_min = 0.01
+		_dust.initial_velocity_max = 0.05
+		_dust.gravity = Vector3(0.006, -0.012, 0.004)
+		_dust.scale_amount_min = 0.5
+		_dust.scale_amount_max = 1.3
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.012, 0.012)
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.albedo_color = Color(1.0, 0.95, 0.82, 0.55)
+		mat.roughness = 1.0
+		quad.material = mat
+		_dust.mesh = quad
+		_dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		player.cam.add_child(_dust)
+	if _dust:
+		_dust.amount = maxi(amount, 1)
+		_dust.emitting = amount > 0
+		_dust.visible = amount > 0
+
+## Keeps the frame rate steady: when the phone cannot keep up the picture gets a little softer
+## (the menus and the HUD stay sharp), and it sharpens again once things are calm.
+func _adapt_scale(delta: float) -> void:
+	if test_mode or not OS.has_feature("mobile") or state != "play":
+		return
+	_frame_acc += delta
+	_frame_n += 1
+	if _frame_acc < 1.0:
+		return
+	var fps := _frame_n / _frame_acc
+	_frame_acc = 0.0
+	_frame_n = 0
+	var wanted := float(fps_limit() if fps_limit() > 0 else 60)
+	var floor_scale := maxf(_base_scale * 0.72, 0.5)
+	if fps < wanted * 0.84 and _scale_now > floor_scale + 0.001:
+		_scale_now = maxf(_scale_now - 0.05, floor_scale)
+		_calm = 0.0
+		get_viewport().scaling_3d_scale = _scale_now
+	elif fps >= wanted * 0.96:
+		_calm += 1.0
+		if _calm >= 5.0 and _scale_now < _base_scale - 0.001:
+			_scale_now = minf(_scale_now + 0.05, _base_scale)
+			_calm = 0.0
+			get_viewport().scaling_3d_scale = _scale_now
+	else:
+		_calm = 0.0
 
 ## A steady rate keeps a phone cool: unlimited speed heats it up and then it stutters.
 func fps_limit() -> int:
@@ -1099,6 +1173,7 @@ func _process(delta: float) -> void:
 			_mark("ok")
 	if get_tree().paused:
 		return
+	_adapt_scale(delta)
 	var danger := 0.0
 	if monster.visible and (state == "play" or state == "note"):
 		var d := monster.global_position.distance_to(player.global_position)

@@ -65,7 +65,7 @@ func _run() -> void:
 			tall = maxf(tall, box.size.y)
 		check(widest > 0.6 and tall > 2.0, "a door keeps its slab (%.2f x %.2f)" % [widest, tall])
 	var level_meshes: int = game.level.find_children("*", "MeshInstance3D", true, false).size()
-	check(level_meshes < 700, "the building is merged (%d meshes)" % level_meshes)
+	check(level_meshes < 950, "the building is merged (%d meshes)" % level_meshes)
 	# the frame limit
 	game.fps_cap = 0
 	game.apply_quality()

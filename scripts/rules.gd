@@ -39,11 +39,15 @@ const FUSE_SPOTS := [
 const BOTTLE_SPOTS := [
 	[Vector3(2.45, 1.355, 7.5), Vector3(1.45, 0, 7.3)],
 	[Vector3(-1.2, 1.355, 0.9), Vector3(-0.3, 0, 0.9)],
-	[Vector3(7.2, 0.805, 1.2), Vector3(6.2, 0, 0.9)],
+	[Vector3(7.2, 0.805, 1.45), Vector3(6.0, 0, 1.45)],
 	[Vector3(2.15, 0.505, -7.55), Vector3(2.65, 0, -8.25)],
 	[Vector3(2.4, 0.625, -15.5), Vector3(2.4, 0, -16.4)],
 	[Vector3(-6.9, 1.355, -14.5), Vector3(-6.9, 0, -13.6)],
 	[Vector3(3.2, 1.355, -27.5), Vector3(3.2, 0, -26.6)],
+	# the first floor
+	[Vector3(0.2, 4.185, 7.5), Vector3(0.2, 3.4, 6.4)],
+	[Vector3(-6.9, 4.755, -14.5), Vector3(-6.9, 3.4, -13.6)],
+	[Vector3(7.9, 3.905, -24.2), Vector3(6.9, 3.4, -24.2)],
 ]
 
 static func level(index: int) -> Dictionary:

@@ -53,6 +53,7 @@ func setup(game_ref: Node) -> void:
 	game = game_ref
 	collision_layer = 2
 	collision_mask = 1
+	floor_snap_length = 0.45        # stays on the stairs going down
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.27
@@ -194,7 +195,7 @@ func leave_locker() -> void:
 	hidden = false
 	locker = null
 	global_position = node.global_position + node.global_transform.basis.z * 0.72
-	global_position.y = 0.0
+	global_position.y = node.global_position.y
 	(node.get_meta("body") as CollisionObject3D).collision_layer = 5
 	game.audio.play("door", -9.0, 1.4)
 
@@ -357,7 +358,7 @@ func _door_nearby() -> Interactable:
 			if score <= best:
 				continue
 			# not through a wall
-			var q := PhysicsRayQueryParameters3D.create(cam.global_position, Vector3(point.x, 1.3, point.z), 1, [door.leaf.get_rid()])
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, Vector3(point.x, door.global_position.y + 1.3, point.z), 1, [door.leaf.get_rid()])
 			var hit := space.intersect_ray(q)
 			if not hit.is_empty() and hit.position.distance_to(q.to) > 0.3:
 				continue

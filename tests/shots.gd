@@ -17,6 +17,12 @@ const VIEWS := {
 	"morgue": [Vector3(-2.7, 0, -19.4), Vector3(-7.6, 0.9, -24.6), true],
 	"surgery": [Vector3(2.5, 0, -19.5), Vector3(5.8, 0.9, -23.8), true],
 	"exit": [Vector3(0.7, 0, -26.0), Vector3(-0.8, 1.35, -29.6), true],
+	"stairs": [Vector3(5.6, 0, -3.6), Vector3(7.2, 1.6, -0.2), true],
+	"up_landing": [Vector3(5.2, 3.4, 1.4), Vector3(7.2, 3.0, -2.5), true],
+	"up_corridor": [Vector3(0.1, 3.4, 1.2), Vector3(0.0, 4.75, -12.0), true],
+	"up_201": [Vector3(1.4, 3.4, 7.2), Vector3(-1.8, 4.2, 4.4), true],
+	"up_204": [Vector3(-2.4, 3.4, -9.6), Vector3(-5.6, 4.2, -12.0), true],
+	"up_208": [Vector3(3.2, 3.4, -19.8), Vector3(5.6, 4.3, -26.0), true],
 }
 
 func _ready() -> void:

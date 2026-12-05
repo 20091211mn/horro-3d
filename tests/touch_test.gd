@@ -197,9 +197,9 @@ func doors(p: Player) -> void:
 		var middle: Vector3 = d.center()
 		for side in [-1.0, 1.0]:
 			var at: Vector3 = middle + shut_basis.z * side * 1.15
-			at.y = 0.02
+			at.y = d.global_position.y + 0.02
 			p.global_position = at
-			p.face(Vector3(middle.x, 1.4, middle.z))
+			p.face(Vector3(middle.x, middle.y + 1.4, middle.z))
 			await tick(6)
 			total += 1
 			if p.target == d.leaf:

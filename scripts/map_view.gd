@@ -51,10 +51,13 @@ func _draw() -> void:
 	draw_rect(Rect2(paper.position + Vector2(8, 10), paper.size), Color(0, 0, 0, 0.5))
 	draw_rect(paper, Color(0.72, 0.66, 0.5))
 	draw_rect(paper.grow(-7.0), Color(INK, 0.45), false, 1.5)
-	draw_string(_font, Vector2(size.x * 0.5 - 250, 36), tr("مخطط الإخلاء — الطابق الأرضي"), HORIZONTAL_ALIGNMENT_CENTER, 500, 24, Color(0.9, 0.84, 0.66))
-	for wall in game.level.plan:
+	var upstairs: bool = game.level.floor_of(game.player.global_position) == 1
+	draw_string(_font, Vector2(size.x * 0.5 - 250, 36), tr("مخطط الإخلاء — الطابق الأول") if upstairs else tr("مخطط الإخلاء — الطابق الأرضي"), HORIZONTAL_ALIGNMENT_CENTER, 500, 24, Color(0.9, 0.84, 0.66))
+	for wall in (game.level.plan_up if upstairs else game.level.plan):
 		draw_line(to_screen(wall[0]), to_screen(wall[1]), INK, maxf(0.2 * _scale, 3.0))
 	for door in game.level.doors:
+		if game.level.floor_of(door.global_position) != (1 if upstairs else 0):
+			continue
 		var hinge := Vector2(door.global_position.x, door.global_position.z)
 		var middle3: Vector3 = door.center()
 		var shut_end := Vector2(middle3.x, middle3.z) * 2.0 - hinge
@@ -63,14 +66,22 @@ func _draw() -> void:
 			end = hinge + (shut_end - hinge).rotated(0.9 * door.swing)
 		draw_line(to_screen(hinge), to_screen(end), RED if door.locked else Color(0.38, 0.24, 0.1), 3.0)
 	for locker in game.level.lockers:
+		if game.level.floor_of(locker.global_position) != (1 if upstairs else 0):
+			continue
 		var at := to_screen(Vector2(locker.global_position.x, locker.global_position.z))
 		draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), Color(0.12, 0.28, 0.2))
-	for room in ROOMS:
+	for room in (UpperFloor.ROOMS if upstairs else ROOMS):
 		_write(to_screen(room[1]), tr(room[0]), 19, Color(INK, 0.85))
-	var panel := to_screen(PANEL)
-	draw_rect(Rect2(panel - Vector2(7, 7), Vector2(14, 14)), Color(0.75, 0.45, 0.02))
-	_write(panel + Vector2(74, 14), tr("لوحة الكهرباء"), 15, INK)
-	_write(to_screen(EXIT) + Vector2(48, 0), tr("مخرج"), 19, RED)
+	var stair := to_screen(Vector2(7.2, -2.4))
+	draw_rect(Rect2(stair - Vector2(9, 22), Vector2(18, 44)), Color(0.4, 0.3, 0.16, 0.55), false, 2.0)
+	for i in 4:
+		draw_line(stair + Vector2(-9, -13 + i * 9), stair + Vector2(9, -13 + i * 9), Color(0.4, 0.3, 0.16, 0.7), 1.5)
+	_write(stair + Vector2(0, 38), tr("الدرج"), 14, INK)
+	if not upstairs:
+		var panel := to_screen(PANEL)
+		draw_rect(Rect2(panel - Vector2(7, 7), Vector2(14, 14)), Color(0.75, 0.45, 0.02))
+		_write(panel + Vector2(74, 14), tr("لوحة الكهرباء"), 15, INK)
+		_write(to_screen(EXIT) + Vector2(48, 0), tr("مخرج"), 19, RED)
 	# you are here, pointing the way you face
 	var me: Player = game.player
 	var here := to_screen(Vector2(me.global_position.x, me.global_position.z))

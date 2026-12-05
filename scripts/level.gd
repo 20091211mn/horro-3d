@@ -7,11 +7,20 @@ const T := 0.2
 const CELL := 0.25
 const GRID_MIN := Vector2(-12.5, -31.0)
 const GRID_SIZE := Vector2i(100, 158)
+const UP_Y := H + 0.2                 # the walking surface of the first floor
+## the staircase in the old storage room: 17 steps climbing towards +Z, and the hole it leaves in the floor above
+const STAIR_X := Vector2(6.5, 7.9)
+const STAIR_Z := Vector2(-5.6, 0.86)
+const STEPS := 17
 
 var game: Node
 var rng := RandomNumberGenerator.new()
 var astar := AStarGrid2D.new()
 var blockers: Array[Rect2] = []
+var blockers_up: Array[Rect2] = []
+var astar_up := AStarGrid2D.new()
+var plan_up: Array = []      # the same, for the first floor
+var _y0 := 0.0               # height of the floor that walls are being built on
 var doors: Array[Door] = []
 var exit_door: Door
 var pickups := {}            # id -> {kind, nodes}
@@ -33,18 +42,23 @@ var _time := 0.0
 
 const PATROL := [Vector3(0, 0, -3), Vector3(0, 0, -10), Vector3(0, 0, -16.5), Vector3(-9.5, 0, -16.5),
 	Vector3(9.5, 0, -16.5), Vector3(0, 0, -25), Vector3(-3.6, 0, -1.5), Vector3(-4.2, 0, -9.2),
-	Vector3(2.8, 0, -1.5), Vector3(3.2, 0, -10.5), Vector3(3.0, 0, -20.5), Vector3(-3.2, 0, -21)]
+	Vector3(2.8, 0, -1.5), Vector3(3.2, 0, -10.5), Vector3(3.0, 0, -20.5), Vector3(-3.2, 0, -21),
+	Vector3(0, UP_Y, -2.0), Vector3(0, UP_Y, -14.0), Vector3(-5.0, UP_Y, -16.5), Vector3(0.0, UP_Y, -24.0)]
 
 func build(game_ref: Node) -> void:
 	game = game_ref
 	rng.seed = 1307
 	_architecture()
 	_doors()
+	UpperFloor.architecture(self)
 	_windows()
 	_furnish()
+	UpperFloor.furnish(self)
 	_ceiling_details()
 	_lighting()
+	UpperFloor.lighting(self)
 	_story_objects()
+	UpperFloor.story(self)
 	_decals_and_debris()
 	_build_nav()
 	_bake_static()
@@ -54,11 +68,12 @@ func build(game_ref: Node) -> void:
 func solid(size: Vector3, pos: Vector3, yaw: float, nav := true) -> StaticBody3D:
 	var b := Build.collider(self, size, pos)
 	b.rotation_degrees.y = yaw
-	if nav and pos.y - size.y * 0.5 < 1.0:
+	var base := UP_Y if pos.y - size.y * 0.5 > UP_Y - 0.05 else 0.0       # which floor it stands on
+	if nav and pos.y - base - size.y * 0.5 < 1.0:
 		var a := deg_to_rad(yaw)
 		var ex := absf(cos(a)) * size.x + absf(sin(a)) * size.z
 		var ez := absf(sin(a)) * size.x + absf(cos(a)) * size.z
-		blockers.append(Rect2(pos.x - ex * 0.5, pos.z - ez * 0.5, ex, ez))
+		(blockers_up if base > 0.0 else blockers).append(Rect2(pos.x - ex * 0.5, pos.z - ez * 0.5, ex, ez))
 	return b
 
 ## A wall along X (z = at) or along Z (x = at). "openings" are door centres.
@@ -77,7 +92,7 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 		if length <= 0.01:
 			continue
 		var mid: float = (c[0] + c[1]) * 0.5
-		var y: float = (c[2] + c[3]) * 0.5
+		var y: float = (c[2] + c[3]) * 0.5 + _y0
 		for side in [-1.0, 1.0]:
 			var m := _wall_mat(mat_neg if side < 0 else mat_pos)
 			var off: float = at + side * T * 0.25
@@ -99,7 +114,7 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 	for o in openings + [to + 0.65]:
 		var stop: float = minf(o - 0.65, to)
 		if stop > edge:
-			plan.append([Vector2(edge, at), Vector2(stop, at)] if along_x else [Vector2(at, edge), Vector2(at, stop)])
+			(plan_up if _y0 > 0.0 else plan).append([Vector2(edge, at), Vector2(stop, at)] if along_x else [Vector2(at, edge), Vector2(at, stop)])
 		edge = o + 0.65
 	for o in openings:
 		_door_frame(along_x, at, o)
@@ -108,7 +123,7 @@ func _wall(along_x: bool, at: float, from: float, to: float, openings: Array, ma
 func _door_frame(along_x: bool, at: float, o: float) -> void:
 	var jamb := DoorModel.trim_material()
 	var place := func(along: float, y: float, across: float) -> Vector3:
-		return Vector3(o + along, y, at + across) if along_x else Vector3(at + across, y, o + along)
+		return Vector3(o + along, y + _y0, at + across) if along_x else Vector3(at + across, y + _y0, o + along)
 	var shaped := func(along: float, height: float, depth: float) -> Vector3:
 		return Vector3(along, height, depth) if along_x else Vector3(depth, height, along)
 	for s in [-0.655, 0.655]:
@@ -130,6 +145,36 @@ func _slab(area: Rect2, y: float, mat: Material) -> void:
 		for j in nz:
 			Build.box(self, Vector3(s.x, 0.2, s.y), Vector3(area.position.x + s.x * (i + 0.5), y, area.position.y + s.y * (j + 0.5)), mat, Vector3.ZERO, 0.001)
 
+## The slab between the two floors. It has a hole where the stairs come up, and it can be walked on.
+func _first_floor_slab() -> void:
+	var hx := STAIR_X
+	var hz := STAIR_Z
+	var parts := [Rect2(-12.3, -30.1, 12.3 + hx.x, 38.4), Rect2(hx.y, -30.1, 12.3 - hx.y, 38.4),
+		Rect2(hx.x, -30.1, hx.y - hx.x, hz.x + 30.1), Rect2(hx.x, hz.y, hx.y - hx.x, 8.3 - hz.y)]
+	var ceiling := Mats.pbr("ceiling", 0.42)
+	var floor_mat := Mats.pbr("floor", 0.42, 0.0, Color(0.78, 0.76, 0.7))
+	for r in parts:
+		_slab(r, H + 0.1, ceiling)
+		var c: Vector2 = r.get_center()
+		Build.collider(self, Vector3(r.size.x, 0.2, r.size.y), Vector3(c.x, H + 0.1, c.y))
+		var occ := OccluderInstance3D.new()          # the floor hides the other storey from the renderer
+		var box := BoxOccluder3D.new()
+		box.size = Vector3(r.size.x, 0.16, r.size.y)
+		occ.occluder = box
+		occ.position = Vector3(c.x, H + 0.1, c.y)
+		add_child(occ)
+		_floor_layer(r, UP_Y, floor_mat)
+	_slab(Rect2(-12.3, -30.1, 24.6, 38.4), UP_Y + H + 0.1, ceiling)     # the first floor's own ceiling
+
+## A thin layer of floor covering, split like the slabs.
+func _floor_layer(area: Rect2, y: float, mat: Material) -> void:
+	var nx := int(ceil(area.size.x / 4.1))
+	var nz := int(ceil(area.size.y / 4.1))
+	var s := Vector2(area.size.x / nx, area.size.y / nz)
+	for i in nx:
+		for j in nz:
+			Build.box(self, Vector3(s.x, 0.012, s.y), Vector3(area.position.x + s.x * (i + 0.5), y + 0.006, area.position.y + s.y * (j + 0.5)), mat, Vector3.ZERO, 0.002)
+
 func _wall_mat(kind: String) -> Material:
 	match kind:
 		"blue": return Mats.pbr("wall_blue", 1.0 / H)
@@ -141,7 +186,7 @@ func _architecture() -> void:
 	# floor and ceiling
 	_slab(Rect2(-12.3, -30.7, 24.6, 39.0), -0.1, Mats.pbr("floor", 0.42))
 	solid(Vector3(26, 0.2, 42), Vector3(0, -0.1, -11.5), 0, false)
-	_slab(Rect2(-12.3, -30.1, 24.6, 38.4), H + 0.1, Mats.pbr("ceiling", 0.42))
+	_first_floor_slab()
 	for r in [Rect2(1.6, -15, 6.4, 8), Rect2(-9, -28, 7.4, 10), Rect2(1.6, -28, 7.4, 10)]:
 		Build.box(self, Vector3(r.size.x, 0.012, r.size.y), Vector3(r.get_center().x, 0.0, r.get_center().y), Mats.pbr("tiles_white", 0.6, 0.0, Color(0.55, 0.57, 0.52)), Vector3.ZERO, 0.002)
 	# walls: along X
@@ -270,15 +315,14 @@ func _furnish() -> void:
 	Props.wheelchair(self, Vector3(-4.3, 0, -3.9), 130)
 	Props.chair(self, Vector3(-4.8, 0, -1.4), 40, true)
 	# storage
-	for z in [-5.6, -3.4, -1.0]:
-		Props.shelf(self, Vector3(5.2, 0, z), 90, rng)
-	Props.shelf(self, Vector3(7.55, 0, -2.2), -90, rng)
+	for z in [-5.6, -3.9, -2.2]:
+		Props.shelf(self, Vector3(4.3, 0, z), 90, rng)
 	Props.shelf(self, Vector3(4.0, 0, 1.55), 180, rng)
-	Props.barrel(self, Vector3(7.35, 0, -6.3))
-	Props.barrel(self, Vector3(6.65, 0, -6.45))
+	Props.barrel(self, Vector3(2.8, 0, 0.4))
+	Props.barrel(self, Vector3(3.5, 0, 0.75))
 	Props.crate(self, Vector3(2.35, 0, -6.35), 0.7, 12)
 	Props.crate(self, Vector3(2.3, 0.7, -6.4), 0.48, 38)
-	Props.crate(self, Vector3(7.2, 0, 1.2), 0.8, -20)
+	Props.crate(self, Vector3(7.2, 0, 1.45), 0.8, -20)
 	# office
 	Props.table(self, Vector3(-5.9, 0, -11.2), 90, Vector3(1.6, 0.76, 0.8))
 	Props.chair(self, Vector3(-6.75, 0, -11.1), 80)
@@ -342,7 +386,7 @@ func _locker(pos: Vector3, yaw: float) -> void:
 	Build.box(door, Vector3(0.035, 0.16, 0.04), Vector3(0.24, 1.05, 0.3), Props.rust())
 	var a := deg_to_rad(yaw)
 	var ext := Vector2(absf(cos(a)) * 0.78 + absf(sin(a)) * 0.6, absf(sin(a)) * 0.78 + absf(cos(a)) * 0.6)
-	blockers.append(Rect2(pos.x - ext.x * 0.5, pos.z - ext.y * 0.5, ext.x, ext.y))
+	(blockers_up if pos.y > UP_Y * 0.5 else blockers).append(Rect2(pos.x - ext.x * 0.5, pos.z - ext.y * 0.5, ext.x, ext.y))
 	var it := Interactable.make(self, Vector3(0.76, 2.05, 0.58), pos + Vector3(0, 1.03, 0),
 		func() -> String: return tr("الاختباء في الخزانة"),
 		func() -> void: game.player.enter_locker(n), true)
@@ -542,9 +586,10 @@ func _cull_lights() -> void:
 	for node in find_children("*", "Light3D", true, false):
 		var light := node as Light3D
 		var flat := light.global_position - from
+		var other_floor := absf(flat.y) > 2.2 and not light.is_in_group("glint")
 		flat.y = 0
 		var reach := 2.5 if light.is_in_group("glint") else (13.0 if light is SpotLight3D else 8.5)
-		light.visible = flat.length() < reach
+		light.visible = flat.length() < reach and not (other_floor and flat.length() > 3.5)
 
 ## Every lamp dies for a few seconds.
 func blackout(seconds: float) -> void:
@@ -878,28 +923,40 @@ func _multi(mesh: Mesh, mat: Material, xforms: Array[Transform3D]) -> MultiMeshI
 # ------------------------------------------------------------------ navigation
 
 func _build_nav() -> void:
-	astar.region = Rect2i(Vector2i.ZERO, GRID_SIZE)
-	astar.cell_size = Vector2(CELL, CELL)
-	astar.offset = GRID_MIN
-	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	astar.update()
-	for r in blockers:
+	_nav_grid(astar, blockers)
+	_nav_grid(astar_up, blockers_up)
+
+func _nav_grid(grid: AStarGrid2D, rects: Array[Rect2]) -> void:
+	grid.region = Rect2i(Vector2i.ZERO, GRID_SIZE)
+	grid.cell_size = Vector2(CELL, CELL)
+	grid.offset = GRID_MIN
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for r in rects:
 		var g := r.grow(0.24)
 		var a := to_cell(Vector3(g.position.x, 0, g.position.y))
 		var b := to_cell(Vector3(g.end.x, 0, g.end.y))
 		for x in range(a.x, b.x + 1):
 			for y in range(a.y, b.y + 1):
 				var c := Vector2i(x, y)
-				if astar.is_in_boundsv(c) and g.has_point(astar.get_point_position(c)):
-					astar.set_point_solid(c, true)
+				if grid.is_in_boundsv(c) and g.has_point(grid.get_point_position(c)):
+					grid.set_point_solid(c, true)
 
 func to_cell(p: Vector3) -> Vector2i:
 	var c := Vector2i(((Vector2(p.x, p.z) - GRID_MIN) / CELL).round())
 	return c.clamp(Vector2i.ZERO, GRID_SIZE - Vector2i.ONE)
 
-func free_cell(p: Vector3) -> Vector2i:
+## 0 for the ground floor, 1 for the first floor.
+func floor_of(p: Vector3) -> int:
+	return 1 if p.y > UP_Y * 0.5 else 0
+
+func _grid(floor_index: int) -> AStarGrid2D:
+	return astar_up if floor_index == 1 else astar
+
+func free_cell(p: Vector3, floor_index := -1) -> Vector2i:
+	var grid := _grid(floor_of(p) if floor_index < 0 else floor_index)
 	var c := to_cell(p)
-	if not astar.is_point_solid(c):
+	if not grid.is_point_solid(c):
 		return c
 	for r in range(1, 10):
 		var best := Vector2i(-1, -1)
@@ -907,8 +964,8 @@ func free_cell(p: Vector3) -> Vector2i:
 		for x in range(-r, r + 1):
 			for y in range(-r, r + 1):
 				var q := c + Vector2i(x, y)
-				if astar.is_in_boundsv(q) and not astar.is_point_solid(q):
-					var d := astar.get_point_position(q).distance_to(Vector2(p.x, p.z))
+				if grid.is_in_boundsv(q) and not grid.is_point_solid(q):
+					var d := grid.get_point_position(q).distance_to(Vector2(p.x, p.z))
 					if d < bd:
 						bd = d
 						best = q
@@ -916,11 +973,40 @@ func free_cell(p: Vector3) -> Vector2i:
 			return best
 	return c
 
-func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+func _path_on(floor_index: int, from: Vector3, to: Vector3) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var pts := astar.get_point_path(free_cell(from), free_cell(to), true)
-	for p in pts:
-		out.append(Vector3(p.x, 0, p.y))
+	var grid := _grid(floor_index)
+	var y := UP_Y if floor_index == 1 else 0.0
+	for p in grid.get_point_path(free_cell(from, floor_index), free_cell(to, floor_index), true):
+		out.append(Vector3(p.x, y, p.y))
+	return out
+
+## The steps, as points to walk through from the foot of the stairs to the top.
+func _climb() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var z0 := STAIR_Z.x - (STAIR_Z.y - STAIR_Z.x) / STEPS
+	var z1 := STAIR_Z.y - (STAIR_Z.y - STAIR_Z.x) / STEPS
+	for i in range(0, 9):
+		var t := i / 8.0
+		out.append(Vector3(UpperFloor.FOOT.x, UP_Y * t, lerpf(z0, z1, t)))
+	return out
+
+func find_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var a := floor_of(from)
+	var b := floor_of(to)
+	if a == b:
+		return _path_on(a, from, to)
+	var out := PackedVector3Array()
+	var steps := _climb()
+	if a == 0:
+		out.append_array(_path_on(0, from, UpperFloor.FOOT))
+		out.append_array(steps)
+		out.append_array(_path_on(1, UpperFloor.TOP, to))
+	else:
+		steps.reverse()
+		out.append_array(_path_on(1, from, UpperFloor.TOP))
+		out.append_array(steps)
+		out.append_array(_path_on(0, UpperFloor.FOOT, to))
 	return out
 
 # ------------------------------------------------------------------ optimisation
@@ -935,7 +1021,7 @@ func _bake_static() -> void:
 	for mi in found:
 		var xf := global_transform.affine_inverse() * mi.global_transform
 		var c := xf * mi.mesh.get_aabb().get_center()
-		var key := [mi.material_override, Vector2i(floori(c.x / CHUNK), floori(c.z / CHUNK)), mi.cast_shadow]
+		var key := [mi.material_override, Vector2i(floori(c.x / CHUNK), floori(c.z / CHUNK)), mi.cast_shadow, floori(c.y / (UP_Y - 0.4))]
 		if not groups.has(key):
 			groups[key] = []
 		groups[key].append([mi, xf])
