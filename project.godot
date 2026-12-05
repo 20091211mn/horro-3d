@@ -52,3 +52,7 @@ environment/volumetric_fog/volume_depth=96
 environment/ssao/quality=2
 textures/default_filters/anisotropic_filtering_level=3
 textures/default_filters/anisotropic_filtering_level.mobile=1
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/startio/plugin.cfg")

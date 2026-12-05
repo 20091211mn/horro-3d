@@ -42,6 +42,25 @@ jobs:
           mv templates/* "$dest/"
           echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
 
+      - name: Build the ads plugin (Start.io rewarded hint)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Add the ads plugin and the Android build template
+        run: |
+          set -euo pipefail
+          (cd android_plugin && gradle --no-daemon assembleRelease)
+          mkdir -p addons/startio/bin
+          cp android_plugin/build/outputs/aar/*-release.aar addons/startio/bin/StartioRewarded.aar
+          dest="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p android/build
+          unzip -q -o "$dest/android_source.zip" -d android/build
+          printf '%s' "$GODOT_VERSION.stable" > android/.build_version
+          touch android/build/.gdignore
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.1" "platform-tools" || true
+
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
 

@@ -4,3 +4,5 @@ build/
 __pycache__/
 lan_*.log
 build_info.json
+android/
+addons/startio/bin/
