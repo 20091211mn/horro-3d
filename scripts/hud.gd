@@ -340,7 +340,7 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	t.text = title
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_font_override("font", bold)
-	t.add_theme_font_size_override("font_size", 56)
+	t.add_theme_font_size_override("font_size", 40 if packed else 56)
 	t.add_theme_color_override("font_color", title_color)
 	t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	t.add_theme_constant_override("outline_size", 12)
@@ -363,8 +363,10 @@ func show_screen(title: String, subtitle: String, buttons: Array, dim := 0.55, t
 	for i in buttons.size():
 		var b := _button(v, buttons[i][0], buttons[i][1], i == 0 and title != tr("الإعدادات"), title == tr("الإعدادات"))
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		if crowded:
-			b.custom_minimum_size.y = 48 if packed else 52
+		if packed:
+			b.custom_minimum_size.y = 44 if buttons[i][0].contains(":") else 50     # the list must fit a short phone screen
+		elif crowded:
+			b.custom_minimum_size.y = 52
 	root.move_child(fade, -1)
 
 ## The evacuation plan from the corridor wall, with "you are here".
