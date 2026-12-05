@@ -1450,5 +1450,9 @@
 {
 "ar": "لا يتوفر إعلان الآن، هذا التلميح مجاني",
 "en": "No ad available right now, this hint is free"
+},
+{
+"ar": "إعلانات تجريبية (للمطوّر): ",
+"en": "Test ads (developer): "
 }
 ]

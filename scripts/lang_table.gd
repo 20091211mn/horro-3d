@@ -280,4 +280,5 @@ Every screen has shown snow since the blackout, except one. On that screen someb
 	["لا يتوفر إعلان الآن", "No ad available right now", "", "", "", "", "", ""],
 	["جرّب بعد قليل", "Try again shortly", "", "", "", "", "", ""],
 	["لا يتوفر إعلان الآن، هذا التلميح مجاني", "No ad available right now, this hint is free", "", "", "", "", "", ""],
+	["إعلانات تجريبية (للمطوّر): ", "Test ads (developer): ", "", "", "", "", "", ""],
 ]

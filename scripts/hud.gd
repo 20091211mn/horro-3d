@@ -395,7 +395,7 @@ func show_map(buttons: Array) -> void:
 
 ## Small grey line at the bottom of the current screen.
 func footer(text: String) -> void:
-	var l := _label(screen, 14, Color(0.6, 0.6, 0.58), Control.PRESET_BOTTOM_WIDE, Vector4(10, -30, -10, -8))
+	var l := _label(screen, 14, Color(0.6, 0.6, 0.58), Control.PRESET_BOTTOM_WIDE, Vector4(10, -30 - 17 * text.count("\n"), -10, -8))
 	l.text = text
 
 func show_note(title: String, body: String) -> void:

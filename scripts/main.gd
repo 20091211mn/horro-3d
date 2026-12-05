@@ -539,7 +539,8 @@ func show_menu() -> void:
 	var ads_note := Ads.report()
 	if ads_note != "":
 		Ads.clear_report()      # shown once: it explains what the ad code did before the last crash
-		hud.footer("Ads: " + ads_note.replace("\n", " | "))
+		var tail := ads_note.split("\n", false)
+		hud.footer("Ads:\n" + "\n".join(tail.slice(maxi(tail.size() - 4, 0))))
 	else:
 		hud.footer(device_line())
 	_menu_view = hud.screen
@@ -577,6 +578,10 @@ func show_updates(back: Callable) -> void:
 				auto_update = not auto_update
 				_save_settings()
 				show_updates(back)])
+			if Ads.available():
+				buttons.append([tr("إعلانات تجريبية (للمطوّر): ") + (tr("يعمل") if Ads.test_mode() else tr("متوقف")), func() -> void:
+					Ads.set_test_mode(not Ads.test_mode())
+					show_updates(back)])
 			buttons.append([tr("رجوع"), back])
 	var bar: Control = null
 	if updater.status == Updater.DOWNLOADING:
