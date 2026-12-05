@@ -144,6 +144,11 @@ jobs:
           mkdir -p build
           "$GODOT" --headless --path . --export-debug Android build/NightShift.apk
           test -s build/NightShift.apk
+          # the ads plugin and the Start.io SDK must really be inside the app
+          for dex in $(unzip -Z1 build/NightShift.apk 'classes*.dex'); do unzip -p build/NightShift.apk "$dex"; done > build/all.dex
+          grep -aq "com/lastshift/ads/StartioRewarded" build/all.dex
+          grep -aq "com/startapp/sdk" build/all.dex
+          rm build/all.dex
 
       - name: Export Windows
         run: |
