@@ -860,6 +860,8 @@ func go_back() -> void:
 		"note":
 			hud.close_note()
 		"pause":
+			if Time.get_ticks_msec() - _paused_at < 700:
+				return        # a stray Back right after pausing must not close the menu again
 			if _pause_view != null and hud.screen == _pause_view:
 				resume()
 			else:
@@ -868,6 +870,11 @@ func go_back() -> void:
 			if updater.status == Updater.DOWNLOADING:
 				updater.cancel()
 			elif _menu_view != null and hud.screen == _menu_view:
+				# leaving needs two presses, so one stray Back never closes the game
+				if Time.get_ticks_msec() - _back_at > 2500:
+					_back_at = Time.get_ticks_msec()
+					hud.say(tr("اضغط رجوع مرة أخرى للخروج"), 2.0)
+					return
 				_mark("ok")
 				if not test_mode:
 					get_tree().quit()
@@ -884,10 +891,14 @@ func capture_mouse() -> void:
 func release_mouse() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+var _paused_at := -10000
+var _back_at := -10000
+
 func pause() -> void:
 	if state != "play":
 		return
 	state = "pause"
+	_paused_at = Time.get_ticks_msec()
 	hud.touch.reset()
 	get_tree().paused = coop == null    # a network game keeps running for the others
 	release_mouse()

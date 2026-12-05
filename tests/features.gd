@@ -70,6 +70,9 @@ func _run() -> void:
 		check(inside.has_point(exit_at) and inside.has_point(start_at) and exit_at.x < start_at.x, "the plan fits the screen, exit on the left")
 	check(game.level.plan.size() > 30, "the plan has the building's walls (%d)" % game.level.plan.size())
 	game.go_back()
+	check(game.state == "pause", "a stray Back right after pausing does not close the menu")
+	game._paused_at = -10000
+	game.go_back()
 	check(game.state == "pause" and has_button("متابعة"), "back leaves the map")
 	game.go_back()
 	check(game.state == "play", "back again resumes")
