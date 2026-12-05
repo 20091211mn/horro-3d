@@ -1175,14 +1175,9 @@ func ask_hint() -> void:
 		if state != "pause":
 			return
 		if not ok:
-			var buttons: Array = [[tr("رجوع"), _pause_screen]]
-			if Ads.available():
-				var testing := Ads.test_mode()
-				buttons.push_front([tr("إعلان تجريبي: مفعّل") if testing else tr("إعلان تجريبي (للمطوّر)"), func() -> void:
-					Ads.set_test_mode(not testing)
-					ask_hint()])
-				buttons.push_front([tr("أعد المحاولة"), ask_hint])
-			hud.show_screen(tr("لا يتوفر إعلان الآن"), Ads.full_log() if Ads.available() else tr("جرّب بعد قليل"), buttons, 0.6)
+			# no ad in stock (common for a new app or a small market): the player still gets the hint
+			resume()
+			hud.say(tr("لا يتوفر إعلان الآن، هذا التلميح مجاني") + "\n" + hint_line(), 7.0)
 			return
 		resume()
 		hud.say(hint_line(), 7.0))

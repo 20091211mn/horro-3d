@@ -1446,5 +1446,9 @@
 {
 "ar": "جرّب بعد قليل",
 "en": "Try again shortly"
+},
+{
+"ar": "لا يتوفر إعلان الآن، هذا التلميح مجاني",
+"en": "No ad available right now, this hint is free"
 }
 ]
