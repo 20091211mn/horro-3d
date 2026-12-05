@@ -50,6 +50,41 @@ func _run() -> void:
 	check(not m.can_see(p), "no seeing through the floor")
 	check(not m.can_reach(p), "and no catching through it")
 
+	# the other floor is not drawn, except around the stairwell
+	var ground_n := 0
+	var upper_n := 0
+	for entry in lv._floor_chunks:
+		if entry[1] == 0:
+			ground_n += 1
+		else:
+			upper_n += 1
+	check(ground_n > 10 and upper_n > 10, "chunks are sorted by floor (%d ground, %d upper)" % [ground_n, upper_n])
+	await tick(30)
+	var hidden_ground := 0
+	for entry in lv._floor_chunks:
+		if entry[1] == 0 and not (entry[0] as MeshInstance3D).visible:
+			hidden_ground += 1
+	check(hidden_ground > ground_n / 2, "upstairs the ground floor is not drawn (%d of %d)" % [hidden_ground, ground_n])
+	p.global_position = Vector3(0.0, 0.02, -9.0)
+	await tick(30)
+	var hidden_upper := 0
+	for entry in lv._floor_chunks:
+		if entry[1] == 1 and not (entry[0] as MeshInstance3D).visible:
+			hidden_upper += 1
+	var ground_shown := 0
+	for entry in lv._floor_chunks:
+		if entry[1] == 0 and (entry[0] as MeshInstance3D).visible:
+			ground_shown += 1
+	check(ground_shown == ground_n, "every ground chunk is drawn when standing on the ground (%d of %d)" % [ground_shown, ground_n])
+	check(hidden_upper > upper_n / 2, "downstairs the upper floor is not drawn (%d of %d)" % [hidden_upper, upper_n])
+	p.global_position = Vector3(7.2, 0.02, -4.0)
+	await tick(30)
+	var all_shown := true
+	for entry in lv._floor_chunks:
+		all_shown = all_shown and (entry[0] as MeshInstance3D).visible
+	check(all_shown, "everything is drawn beside the stairs")
+	p.global_position = Vector3(0.0, Level.UP_Y, -9.0)
+
 	# the hunter climbs after somebody upstairs
 	game.monster.set_physics_process(true)
 	p.global_position = Vector3(-6.0, 0.0, -24.0)       # far away behind closed doors, so the hunter keeps to its errand

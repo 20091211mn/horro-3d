@@ -25,7 +25,8 @@ func _run() -> void:
 			and (game.level.rubble.multimesh.visible_instance_count >= 0) == cheap
 		var hidden := 0
 		for l in game.level.find_children("*", "Light3D", true, false):
-			hidden += int(not l.visible)
+			if absf(l.global_position.y - game.player.global_position.y) < 2.2:    # lamps on the other floor are always off
+				hidden += int(not l.visible)
 		ok = ok and (hidden > 0) == cheap
 		print(("PASS  " if ok else "FAIL  ") + "preset %d applied (lamps switched off: %d)" % [q, hidden])
 		fails += int(not ok)

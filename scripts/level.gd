@@ -38,6 +38,8 @@ var powered := false
 var rubble: MultiMeshInstance3D
 var _cheap := false
 var _cull_t := 0.0
+var _floor_chunks: Array = []      # [mesh, 0 = ground only, 1 = first floor only]
+var _floor_shown := -1
 var _time := 0.0
 
 const PATROL := [Vector3(0, 0, -3), Vector3(0, 0, -10), Vector3(0, 0, -16.5), Vector3(-9.5, 0, -16.5),
@@ -581,6 +583,15 @@ func set_cheap(cheap: bool) -> void:
 		for node in find_children("*", "Light3D", true, false):
 			(node as Light3D).visible = true
 
+func _cull_other_floor_lights() -> void:
+	var from: Vector3 = game.player.global_position
+	for node in find_children("*", "Light3D", true, false):
+		var light := node as Light3D
+		var d := light.global_position - from
+		var other := absf(d.y) > 2.2 and not light.is_in_group("glint")
+		d.y = 0
+		light.visible = not (other and d.length() > 3.5)
+
 func _cull_lights() -> void:
 	var from: Vector3 = game.player.global_position
 	for node in find_children("*", "Light3D", true, false):
@@ -599,14 +610,30 @@ func blackout(seconds: float) -> void:
 func dark() -> bool:
 	return _dark_left > 0.0
 
+## Nobody sees the other floor except through the stairwell, so its walls are not drawn at all.
+## Phones have no occlusion culling, so this is what keeps the second floor from costing frames.
+func _cull_floors(force := false) -> void:
+	var from: Vector3 = game.player.global_position
+	var near_stairs := Rect2(STAIR_X.x - 3.5, STAIR_Z.x - 4.0, STAIR_X.y - STAIR_X.x + 7.0, STAIR_Z.y - STAIR_Z.x + 8.0).has_point(Vector2(from.x, from.z))
+	var now := (1 if from.y > UP_Y - 0.5 else 0) + (2 if near_stairs else 0)
+	if now == _floor_shown and not force:
+		return
+	_floor_shown = now
+	var on := now & 1
+	for entry in _floor_chunks:
+		(entry[0] as MeshInstance3D).visible = near_stairs or entry[1] == on
+
 func _process(delta: float) -> void:
 	_time += delta
 	_dark_left = maxf(_dark_left - delta, 0.0)
-	if _cheap:
-		_cull_t -= delta
-		if _cull_t <= 0.0:
-			_cull_t = 0.25
+	_cull_t -= delta
+	if _cull_t <= 0.0:
+		_cull_t = 0.25
+		_cull_floors()
+		if _cheap:
 			_cull_lights()
+		else:
+			_cull_other_floor_lights()
 	for d in lights:
 		var k := 1.0
 		var s: float = d.seed
@@ -1035,6 +1062,11 @@ func _bake_static() -> void:
 		out.material_override = key[0]
 		out.cast_shadow = key[2]
 		add_child(out)
+		var box := out.get_aabb()          # the level sits at the origin, so this is in level space
+		if box.end.y <= UP_Y + 0.01:
+			_floor_chunks.append([out, 0])
+		elif box.position.y >= UP_Y - 0.01:
+			_floor_chunks.append([out, 1])
 		for pair in groups[key]:
 			(pair[0] as Node).queue_free()
 
